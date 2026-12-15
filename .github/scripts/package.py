@@ -50,9 +50,8 @@ def main():
     tag = os.environ['GITHUB_REF_NAME']
     parts = parse_tag(tag)
     beta = bool(parts[3])
-    branch = 'testing' if beta else 'main'
-    if subprocess.run(['git', 'merge-base', '--is-ancestor', 'HEAD', f'origin/{branch}']).returncode:
-        raise SystemExit(f'{tag} must point to a commit on {branch}')
+    if subprocess.run(['git', 'merge-base', '--is-ancestor', 'HEAD', 'origin/main']).returncode:
+        raise SystemExit(f'{tag} must point to a commit on main')
     with tempfile.TemporaryDirectory() as work:
         build(tag, parts, Path(work))
     with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as output:
