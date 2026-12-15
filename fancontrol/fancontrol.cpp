@@ -19,6 +19,7 @@
 #include "tools.h"
 #include "taskbartexticon.h"
 #include "sysinfoapi.h"
+#include "res/settings_ids.h"
 
 
 DEFINE_GUID(GUID_LIDSWITCH_STATE_CHANGE,
@@ -34,6 +35,7 @@ FANCONTROL::FANCONTROL(HINSTANCE hinstapp)
 	CurrentMode(-1),
 	PreviousMode(-1),
 	Cycle(5),
+	ProcessPriority(2),
 	IconCycle(1),
 	ReIcCycle(0),
 	NoExtSensor(0),
@@ -493,15 +495,7 @@ FANCONTROL::FANCONTROL(HINSTANCE hinstapp)
 
 	this->PreviousMode = 1;
 
-	if (HK_BIOS_Method) RegisterHotKey(this->hwndDialog, 1, HK_BIOS_Method, HK_BIOS);
-	if (HK_Smart_Method) RegisterHotKey(this->hwndDialog, 2, HK_Smart_Method, HK_Smart);
-	if (HK_Manual_Method) RegisterHotKey(this->hwndDialog, 3, HK_Manual_Method, HK_Manual);
-	if (HK_SM1_Method) RegisterHotKey(this->hwndDialog, 4, HK_SM1_Method, HK_SM1);
-	if (HK_SM2_Method) RegisterHotKey(this->hwndDialog, 5, HK_SM2_Method, HK_SM2);
-	if (HK_TG_BS_Method) RegisterHotKey(this->hwndDialog, 6, HK_TG_BS_Method, HK_TG_BS);
-	if (HK_TG_BM_Method) RegisterHotKey(this->hwndDialog, 7, HK_TG_BM_Method, HK_TG_BM);
-	if (HK_TG_MS_Method) RegisterHotKey(this->hwndDialog, 8, HK_TG_MS_Method, HK_TG_MS);
-	if (HK_TG_12_Method) RegisterHotKey(this->hwndDialog, 9, HK_TG_12_Method, HK_TG_12);
+	this->RegisterConfiguredHotkeys();
 
 	// enable/disable mode radiobuttons
 	::EnableWindow(::GetDlgItem(this->hwndDialog, 8300), this->ActiveMode);
@@ -733,14 +727,7 @@ FANCONTROL::DlgProc(HWND
 				sprintf_s(obuf,	sizeof(obuf), "Activation of Fan Control Profile 'Smart Mode 1'");
 				this->Trace(obuf);
 			}
-			this->IndSmartLevel = 0;
-
-			for (
-				int i = 0;
-				i < 32; i++) {
-				this->SmartLevels[i].temp = this->SmartLevels1[i].temp1;
-				this->SmartLevels[i].fan = this->SmartLevels1[i].fan1;
-			}
+			this->ApplySmartProfile(0);
 			::PostMessage(this->hwndDialog, WM__GETDATA, 0, 0);
 			break;
 
@@ -750,14 +737,7 @@ FANCONTROL::DlgProc(HWND
 				sprintf_s(obuf,	sizeof(obuf), "Activation of Fan Control Profile 'Smart Mode 2'");
 				this->Trace(obuf);
 			}
-			this->IndSmartLevel = 1;
-
-			for (
-				int i = 0;
-				i < 32; i++) {
-				this->SmartLevels[i].temp = this->SmartLevels2[i].temp2;
-				this->SmartLevels[i].fan = this->SmartLevels2[i].fan2;
-			}
+			this->ApplySmartProfile(1);
 			::PostMessage(this->hwndDialog, WM__GETDATA, 0, 0);
 			break;
 
@@ -802,27 +782,14 @@ FANCONTROL::DlgProc(HWND
 				sprintf_s(obuf,	sizeof(obuf), "Activation of Fan Control Profile 'Smart Mode 2'");
 				this->
 					Trace(obuf);
-				this->
-					IndSmartLevel = 1;
-				for (
-					int i = 0;
-					i < 32; i++) {
-					this->SmartLevels[i].temp = this->SmartLevels2[i].temp2;
-					this->SmartLevels[i].fan = this->SmartLevels2[i].fan2;
-				}
+				this->ApplySmartProfile(1);
 				::PostMessage(this->hwndDialog, WM__GETDATA, 0, 0);
 				break;
 			case 1:
 				sprintf_s(obuf,
 					sizeof(obuf), "Activation of Fan Control Profile 'Smart Mode 1'");
 				this->Trace(obuf);
-				this->IndSmartLevel = 0;
-				for (
-					int i = 0;
-					i < 32; i++) {
-					this->SmartLevels[i].temp = this->SmartLevels1[i].temp1;
-					this->SmartLevels[i].fan = this->SmartLevels1[i].fan1;
-				}
+				this->ApplySmartProfile(0);
 				::PostMessage(this->hwndDialog, WM__GETDATA, 0, 0);
 				break;
 			}
@@ -1252,12 +1219,7 @@ FANCONTROL::DlgProc(HWND
 							"Activation of Fan Control Profile 'Smart Mode 1'");
 						this->Trace(obuf);
 					}
-					this->IndSmartLevel = 0;
-					// rüberkopieren
-					for (int i = 0;	i < 32; i++) {
-						this->SmartLevels[i].temp = this->SmartLevels1[i].temp1;
-						this->SmartLevels[i].fan = this->SmartLevels1[i].fan1;
-					}
+					this->ApplySmartProfile(0);
 					::PostMessage(this->hwndDialog, WM__GETDATA, 0, 0);
 					break;
 
@@ -1267,13 +1229,12 @@ FANCONTROL::DlgProc(HWND
 						sprintf_s(obuf + strlen(obuf), sizeof(obuf) - strlen(obuf),	"Activation of Fan Control Profile 'Smart Mode 2'");
 						this->Trace(obuf);
 					}
-					this->IndSmartLevel = 1;
-
-					for (int i = 0;	i < 32; i++) {
-						this->SmartLevels[i].temp = this->SmartLevels2[i].temp2;
-						this->SmartLevels[i].fan = this->SmartLevels2[i].fan2;
-					}
+					this->ApplySmartProfile(1);
 					::PostMessage(this->hwndDialog, WM__GETDATA, 0, 0);
+					break;
+
+				case IDM_SETTINGS:
+					this->ShowSettingsDialog();
 					break;
 
 				case 5005: // manual

@@ -331,6 +331,26 @@
 				</FileConfiguration>
 			</File>
 			<File
+				RelativePath=".\settings.cpp"
+				>
+				<FileConfiguration
+					Name="Release|Win32"
+					>
+					<Tool
+						Name="VCCLCompilerTool"
+						UsePrecompiledHeader="2"
+					/>
+				</FileConfiguration>
+				<FileConfiguration
+					Name="Debug|Win32"
+					>
+					<Tool
+						Name="VCCLCompilerTool"
+						UsePrecompiledHeader="2"
+					/>
+				</FileConfiguration>
+			</File>
+			<File
 				RelativePath=".\portio.cpp"
 				>
 				<FileConfiguration
@@ -381,6 +401,10 @@
 			</File>
 			<File
 				RelativePath=".\res\resource.h"
+				>
+			</File>
+			<File
+				RelativePath=".\res\settings_ids.h"
 				>
 			</File>
 			<File

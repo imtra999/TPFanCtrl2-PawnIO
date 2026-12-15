@@ -1,6 +1,7 @@
 // Microsoft Visual C++ generated resource script.
 //
 #include "resource."
+#include "settings_ids.h"
 
 #define APSTUDIO_READONLY_SYMBOLS
 /////////////////////////////////////////////////////////////////////////////
@@ -137,6 +138,167 @@ END
 
 /////////////////////////////////////////////////////////////////////////////
 //
+// Settings property sheet pages
+//
+
+IDD_SET_GENERAL DIALOGEX 0, 0, 330, 156
+STYLE DS_SETFONT | WS_CHILD | WS_DISABLED | WS_CAPTION
+CAPTION "General"
+FONT 8, "MS Sans Serif", 400, 0, 0x0
+BEGIN
+    GROUPBOX        "Mode and timing", -1, 7, 7, 316, 96
+    LTEXT           "Startup mode:", -1, 14, 22, 52, 8
+    COMBOBOX        IDC_SET_ACTIVE, 72, 19, 92, 50, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    LTEXT           "Process priority:", -1, 175, 22, 52, 8
+    COMBOBOX        IDC_SET_PRIORITY, 235, 19, 82, 60, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    LTEXT           "Manual fan speed (0-255):", -1, 14, 41, 82, 8
+    EDITTEXT        IDC_SET_MANFAN, 120, 38, 32, 13, ES_AUTOHSCROLL | ES_NUMBER
+    LTEXT           "Max read errors:", -1, 175, 41, 52, 8
+    EDITTEXT        IDC_SET_MAXREADERR, 235, 38, 32, 13, ES_AUTOHSCROLL | ES_NUMBER
+    LTEXT           "Manual exit temperature:", -1, 14, 59, 82, 8
+    EDITTEXT        IDC_SET_MANEXIT, 120, 56, 32, 13, ES_AUTOHSCROLL | ES_NUMBER
+    LTEXT           "Refresh cycle (s):", -1, 175, 59, 52, 8
+    EDITTEXT        IDC_SET_CYCLE, 235, 56, 32, 13, ES_AUTOHSCROLL | ES_NUMBER
+    LTEXT           "Fan beep freq / duration (ms):", -1, 14, 77, 102, 8
+    EDITTEXT        IDC_SET_BEEPFREQ, 120, 74, 32, 13, ES_AUTOHSCROLL | ES_NUMBER
+    EDITTEXT        IDC_SET_BEEPDUR, 156, 74, 32, 13, ES_AUTOHSCROLL | ES_NUMBER
+    LTEXT           "Fan speed low byte:", -1, 200, 77, 60, 8
+    EDITTEXT        IDC_SET_FANLOWBYTE, 274, 74, 32, 13, ES_AUTOHSCROLL | ES_NUMBER
+    CONTROL         "Use TWR sensor read (experimental)", IDC_SET_USETWR, "Button", BS_AUTOCHECKBOX | WS_TABSTOP, 14, 92, 160, 10
+    LTEXT           "Startup mode: 0 = monitor only, 1 = BIOS, 2 = Smart, 3 = Manual. Fan values: 0-7 normal levels, 64 maximum, 128 return control to BIOS. TWR requires the 0x1600 EC window.", -1, 10, 112, 310, 32
+END
+
+IDD_SET_SMART DIALOGEX 0, 0, 330, 235
+STYLE DS_SETFONT | WS_CHILD | WS_DISABLED | WS_CAPTION
+CAPTION "Smart Fan"
+FONT 8, "MS Sans Serif", 400, 0, 0x0
+BEGIN
+    CONTROL         "Enable Smart Mode 2 (second profile in tray menu)", IDC_SET_SM2_ENABLE, "Button", BS_AUTOCHECKBOX | WS_TABSTOP, 10, 10, 200, 10
+    LTEXT           "Profile:", -1, 10, 29, 30, 8
+    COMBOBOX        IDC_SET_PROFILE, 44, 26, 86, 50, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    LTEXT           "Menu name:", -1, 145, 29, 42, 8
+    EDITTEXT        IDC_SET_SM_NAME, 190, 26, 130, 13, ES_AUTOHSCROLL
+    LTEXT           "Levels (temperature / fan / hysteresis up-down):", -1, 10, 48, 160, 8
+    LISTBOX         IDC_SET_LEVEL_LIST, 10, 59, 160, 112, LBS_NOTIFY | WS_VSCROLL | WS_BORDER | WS_TABSTOP
+    LTEXT           "Temperature:", -1, 180, 61, 48, 8
+    EDITTEXT        IDC_SET_LVL_TEMP, 252, 58, 46, 13, ES_AUTOHSCROLL | ES_NUMBER
+    LTEXT           "Fan speed:", -1, 180, 79, 48, 8
+    EDITTEXT        IDC_SET_LVL_FAN, 252, 76, 46, 13, ES_AUTOHSCROLL | ES_NUMBER
+    LTEXT           "Hysteresis up:", -1, 180, 97, 52, 8
+    EDITTEXT        IDC_SET_LVL_UP, 252, 94, 46, 13, ES_AUTOHSCROLL | ES_NUMBER
+    LTEXT           "Hysteresis down:", -1, 180, 115, 52, 8
+    EDITTEXT        IDC_SET_LVL_DOWN, 252, 112, 46, 13, ES_AUTOHSCROLL | ES_NUMBER
+    PUSHBUTTON      "Add", IDC_SET_LVL_ADD, 180, 138, 38, 14
+    PUSHBUTTON      "Update", IDC_SET_LVL_UPDATE, 222, 138, 38, 14
+    PUSHBUTTON      "Delete", IDC_SET_LVL_DELETE, 264, 138, 38, 14
+    LTEXT           "Fan: 0-7 normal EC levels, 64 maximum, 128 return control to BIOS. First level usually fan 0. Temperatures are in C, or in F when the lowest level is above 79.", -1, 10, 178, 310, 24
+    LTEXT           "Select a level to load it into the fields, edit and press Update, or fill the fields and press Add. Levels are kept sorted by temperature.", -1, 10, 207, 310, 20
+END
+
+IDD_SET_SENSORS DIALOGEX 0, 0, 330, 240
+STYLE DS_SETFONT | WS_CHILD | WS_DISABLED | WS_CAPTION
+CAPTION "Sensors"
+FONT 8, "MS Sans Serif", 400, 0, 0x0
+BEGIN
+    LTEXT           "Sensors:", -1, 10, 10, 80, 8
+    LISTBOX         IDC_SET_SENSOR_LIST, 10, 21, 180, 120, LBS_NOTIFY | WS_VSCROLL | WS_BORDER | WS_TABSTOP
+    LTEXT           "Name (max 3 chars):", -1, 198, 23, 58, 8
+    EDITTEXT        IDC_SET_SENSOR_NAME, 260, 20, 50, 13, ES_AUTOHSCROLL
+    LTEXT           "Offset:", -1, 198, 41, 45, 8
+    EDITTEXT        IDC_SET_SENSOR_OFFSET, 260, 38, 50, 13, ES_AUTOHSCROLL
+    LTEXT           "Range min:", -1, 198, 59, 45, 8
+    EDITTEXT        IDC_SET_SENSOR_MIN, 260, 56, 50, 13, ES_AUTOHSCROLL
+    LTEXT           "Range max:", -1, 198, 77, 45, 8
+    EDITTEXT        IDC_SET_SENSOR_MAX, 260, 74, 50, 13, ES_AUTOHSCROLL
+    PUSHBUTTON      "Update sensor", IDC_SET_SENSOR_UPDATE, 198, 98, 100, 14
+    LTEXT           "Displayed temp = raw - offset. Offset is disabled while raw temp is inside [min, max]. Use min=-1, max=-1 to disable the range check (offset always applied).", -1, 198, 120, 122, 32
+    LTEXT           "Ignore sensors for max temperature (comma separated, lowercase, e.g. no5,pci):", -1, 10, 150, 310, 8
+    EDITTEXT        IDC_SET_IGNORE, 10, 162, 310, 13, ES_AUTOHSCROLL
+    CONTROL         "Show corrected temperatures", IDC_SET_SHOWBIASED, "Button", BS_AUTOCHECKBOX | WS_TABSTOP, 10, 187, 140, 10
+    CONTROL         "Show inactive sensors (n/a)", IDC_SET_SHOWALL, "Button", BS_AUTOCHECKBOX | WS_TABSTOP, 170, 187, 130, 10
+    CONTROL         "Disable extra sensors 9-12 (old models)", IDC_SET_NOEXTSENSOR, "Button", BS_AUTOCHECKBOX | WS_TABSTOP, 10, 204, 175, 10
+    CONTROL         "Bluetooth EDR (old models only)", IDC_SET_BLUETOOTHEDR, "Button", BS_AUTOCHECKBOX | WS_TABSTOP, 190, 204, 130, 10
+    LTEXT           "After changing fields, press Update sensor. Sensor names: lowercase, up to 3 characters.", -1, 10, 223, 310, 12
+END
+
+IDD_SET_INTERFACE DIALOGEX 0, 0, 330, 235
+STYLE DS_SETFONT | WS_CHILD | WS_DISABLED | WS_CAPTION
+CAPTION "Interface"
+FONT 8, "MS Sans Serif", 400, 0, 0x0
+BEGIN
+    GROUPBOX        "Window", -1, 7, 7, 190, 82
+    CONTROL         "Start minimized to tray", IDC_SET_STARTMIN, "Button", BS_AUTOCHECKBOX | WS_TABSTOP, 14, 19, 130, 10
+    CONTROL         "Always on top", IDC_SET_STAYONTOP, "Button", BS_AUTOCHECKBOX | WS_TABSTOP, 14, 33, 130, 10
+    CONTROL         "Slim dialog (compact window)", IDC_SET_SLIM, "Button", BS_AUTOCHECKBOX | WS_TABSTOP, 14, 47, 150, 10
+    CONTROL         "Disable balloon tips", IDC_SET_NOBALLONS, "Button", BS_AUTOCHECKBOX | WS_TABSTOP, 14, 61, 130, 10
+    CONTROL         "No start-delay message", IDC_SET_NOWAITMSG, "Button", BS_AUTOCHECKBOX | WS_TABSTOP, 14, 75, 130, 10
+    GROUPBOX        "Tray icon", -1, 203, 7, 120, 82
+    CONTROL         "Temperature text icon", IDC_SET_SHOWTEMPICON, "Button", BS_AUTOCHECKBOX | WS_TABSTOP, 210, 19, 108, 10
+    CONTROL         "Color icon by fan", IDC_SET_ICONCOLORFAN, "Button", BS_AUTOCHECKBOX | WS_TABSTOP, 210, 33, 108, 10
+    CONTROL         "Level 64 hysteresis", IDC_SET_LEV64NORM, "Button", BS_AUTOCHECKBOX | WS_TABSTOP, 210, 47, 108, 10
+    LTEXT           "Icon colors (Y / O / R):", -1, 210, 62, 82, 8
+    EDITTEXT        IDC_SET_ICONLEVEL1, 210, 73, 24, 13, ES_AUTOHSCROLL | ES_NUMBER
+    EDITTEXT        IDC_SET_ICONLEVEL2, 238, 73, 24, 13, ES_AUTOHSCROLL | ES_NUMBER
+    EDITTEXT        IDC_SET_ICONLEVEL3, 266, 73, 24, 13, ES_AUTOHSCROLL | ES_NUMBER
+    GROUPBOX        "Timing and logging", -1, 7, 96, 316, 112
+    LTEXT           "Icon cycle (s):", -1, 14, 111, 55, 8
+    EDITTEXT        IDC_SET_ICONCYCLE, 75, 108, 32, 13, ES_AUTOHSCROLL | ES_NUMBER
+    LTEXT           "Icon refresh (s, 0=off):", -1, 120, 111, 82, 8
+    EDITTEXT        IDC_SET_REICCYCLE, 205, 108, 32, 13, ES_AUTOHSCROLL | ES_NUMBER
+    LTEXT           "Icon font size:", -1, 247, 111, 42, 8
+    EDITTEXT        IDC_SET_ICONFONTSIZE, 293, 108, 24, 13, ES_AUTOHSCROLL | ES_NUMBER
+    LTEXT           "Start delay: uptime window (s):", -1, 14, 131, 85, 8
+    EDITTEXT        IDC_SET_SECWINUPTIME, 105, 128, 32, 13, ES_AUTOHSCROLL | ES_NUMBER
+    LTEXT           "delay (s):", -1, 145, 131, 40, 8
+    EDITTEXT        IDC_SET_SECSTARTDELAY, 190, 128, 32, 13, ES_AUTOHSCROLL | ES_NUMBER
+    CONTROL         "Write TPFanControl.log", IDC_SET_LOG2FILE, "Button", BS_AUTOCHECKBOX | WS_TABSTOP, 14, 152, 130, 10
+    CONTROL         "Write CSV log (TPFanControl_csv.txt)", IDC_SET_LOG2CSV, "Button", BS_AUTOCHECKBOX | WS_TABSTOP, 165, 152, 150, 10
+    LTEXT           "Log files are written next to the program. Start delay is used after reboot while Windows uptime is below the uptime window.", -1, 14, 172, 300, 24
+END
+
+IDD_SET_HOTKEYS DIALOGEX 0, 0, 330, 225
+STYLE DS_SETFONT | WS_CHILD | WS_DISABLED | WS_CAPTION
+CAPTION "Hotkeys"
+FONT 8, "MS Sans Serif", 400, 0, 0x0
+BEGIN
+    LTEXT           "Action", -1, 10, 10, 95, 8
+    LTEXT           "Modifiers", -1, 110, 10, 80, 8
+    LTEXT           "Key", -1, 200, 10, 40, 8
+    LTEXT           "BIOS mode", -1, 10, 26, 95, 8
+    COMBOBOX        IDC_SET_HK_COMBO_BASE, 110, 23, 80, 60, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    EDITTEXT        IDC_SET_HK_KEY_BASE, 200, 23, 32, 13, ES_AUTOHSCROLL | ES_UPPERCASE
+    LTEXT           "Smart mode", -1, 10, 42, 95, 8
+    COMBOBOX        IDC_SET_HK_COMBO2, 110, 39, 80, 60, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    EDITTEXT        IDC_SET_HK_KEY2, 200, 39, 32, 13, ES_AUTOHSCROLL | ES_UPPERCASE
+    LTEXT           "Manual mode", -1, 10, 58, 95, 8
+    COMBOBOX        IDC_SET_HK_COMBO3, 110, 55, 80, 60, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    EDITTEXT        IDC_SET_HK_KEY3, 200, 55, 32, 13, ES_AUTOHSCROLL | ES_UPPERCASE
+    LTEXT           "Smart Mode 1", -1, 10, 74, 95, 8
+    COMBOBOX        IDC_SET_HK_COMBO4, 110, 71, 80, 60, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    EDITTEXT        IDC_SET_HK_KEY4, 200, 71, 32, 13, ES_AUTOHSCROLL | ES_UPPERCASE
+    LTEXT           "Smart Mode 2", -1, 10, 90, 95, 8
+    COMBOBOX        IDC_SET_HK_COMBO5, 110, 87, 80, 60, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    EDITTEXT        IDC_SET_HK_KEY5, 200, 87, 32, 13, ES_AUTOHSCROLL | ES_UPPERCASE
+    LTEXT           "Toggle BIOS / Smart", -1, 10, 106, 95, 8
+    COMBOBOX        IDC_SET_HK_COMBO6, 110, 103, 80, 60, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    EDITTEXT        IDC_SET_HK_KEY6, 200, 103, 32, 13, ES_AUTOHSCROLL | ES_UPPERCASE
+    LTEXT           "Toggle BIOS / Manual", -1, 10, 122, 95, 8
+    COMBOBOX        IDC_SET_HK_COMBO7, 110, 119, 80, 60, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    EDITTEXT        IDC_SET_HK_KEY7, 200, 119, 32, 13, ES_AUTOHSCROLL | ES_UPPERCASE
+    LTEXT           "Toggle Smart / Manual", -1, 10, 138, 95, 8
+    COMBOBOX        IDC_SET_HK_COMBO8, 110, 135, 80, 60, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    EDITTEXT        IDC_SET_HK_KEY8, 200, 135, 32, 13, ES_AUTOHSCROLL | ES_UPPERCASE
+    LTEXT           "Toggle Smart Mode 1 / 2", -1, 10, 154, 95, 8
+    COMBOBOX        IDC_SET_HK_COMBO9, 110, 151, 80, 60, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    EDITTEXT        IDC_SET_HK_KEY9, 200, 151, 32, 13, ES_AUTOHSCROLL | ES_UPPERCASE
+    LTEXT           "Modifiers: 0 = None, 1 = Alt, 2 = Ctrl, 3 = Ctrl+Alt, 4 = Shift, 5 = Shift+Alt, 6 = Ctrl+Shift, 7 = Ctrl+Alt+Shift, 8 = Win, 9 = Win+Alt.", -1, 10, 174, 310, 16
+    LTEXT           "Key: one letter/digit or F1-F9. Select None or clear the key to disable a shortcut.", -1, 10, 192, 310, 12
+    LTEXT           "Note: the legacy Hotkeys=1 line is ignored; these entries are written as HK_* keys and registered directly.", -1, 10, 206, 310, 12
+END
+
+
+/////////////////////////////////////////////////////////////////////////////
+//
 // Menu
 //
 
@@ -152,6 +314,8 @@ BEGIN
     MENUITEM "BIOS Mode",                   5001
     MENUITEM "Smart Mode",                  5002
     MENUITEM "Manual Mode",                 5005
+    MENUITEM SEPARATOR
+    MENUITEM "Settings...",                 IDM_SETTINGS
     MENUITEM "End Program",                 5020
 END
 

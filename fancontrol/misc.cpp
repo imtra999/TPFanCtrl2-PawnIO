@@ -24,13 +24,16 @@
 //  read config file
 //-------------------------------------------------------------------------
 int
-FANCONTROL::ReadConfig(const char* configfile)
+FANCONTROL::ReadConfig(const char* configfile, bool reload)
 {
 	char buf[1024];
 
 	int i, ok = false, lcnt1 = 0, lcnt2 = 0;
+	int prevProfile = reload ? this->IndSmartLevel : 0;
 
-	int ProcessPriority = 2;
+	this->ProcessPriority = 2;
+	this->iFontIconB = 9;
+	this->Fahrenheit = FALSE;
 
 	strncpy_s(this->MenuLabelSM1, sizeof(this->MenuLabelSM1), "Smart Level 1", 14);
 	strncpy_s(this->MenuLabelSM2, sizeof(this->MenuLabelSM2), "Smart Level 2", 14);
@@ -78,7 +81,7 @@ FANCONTROL::ReadConfig(const char* configfile)
 			}
 
 			if (_strnicmp(buf, "ProcessPriority=", 16) == 0) {
-				ProcessPriority = atoi(buf + 16);
+				this->ProcessPriority = atoi(buf + 16);
 				continue;
 			}
 
@@ -502,25 +505,33 @@ FANCONTROL::ReadConfig(const char* configfile)
 			this->SmartLevels2[lcnt2].temp2 = -1;
 			this->SmartLevels2[lcnt2].fan2 = 0x80;
 		}
+		else {
+			// no active Level2= lines: mark Smart Mode 2 as disabled
+			this->SmartLevels2[0].temp2 = 0;
+		}
 
 		ok = true;
 	}
 
+	this->ApplySmartProfile((reload && prevProfile == 1 && this->SmartLevels2[0].temp2 != 0) ? 1 : 0);
+
 	// create the main dialog even when TPFanControl.ini is missing,
 	// otherwise hwndDialog stays NULL and ProcessDialog() exits immediately
-	if (this->StayOnTop)
-		this->hwndDialog = ::CreateDialogParam(hinstapp,
-			MAKEINTRESOURCE(9000),
-			HWND_DESKTOP,
-			(DLGPROC)BaseDlgProc,
-			(LPARAM)this);
+	if (this->hwndDialog == NULL) {
+		if (this->StayOnTop)
+			this->hwndDialog = ::CreateDialogParam(hinstapp,
+				MAKEINTRESOURCE(9000),
+				HWND_DESKTOP,
+				(DLGPROC)BaseDlgProc,
+				(LPARAM)this);
 
-	else
-		this->hwndDialog = ::CreateDialogParam(hinstapp,
-			MAKEINTRESOURCE(9002),
-			HWND_DESKTOP,
-			(DLGPROC)BaseDlgProc,
-			(LPARAM)this);
+		else
+			this->hwndDialog = ::CreateDialogParam(hinstapp,
+				MAKEINTRESOURCE(9002),
+				HWND_DESKTOP,
+				(DLGPROC)BaseDlgProc,
+				(LPARAM)this);
+	}
 
 	if (ok) {
 		this->Trace("Current Config:");
@@ -530,18 +541,20 @@ FANCONTROL::ReadConfig(const char* configfile)
 		this->Trace("TPFanControl.ini missing, default values:");
 	}
 
-	HANDLE hLockS = CreateMutex(NULL, FALSE, "TPFanControlMutex01");
+	if (!reload) {
+		HANDLE hLockS = CreateMutex(NULL, FALSE, "TPFanControlMutex01");
 
-	if (hLockS == NULL) Runs_as_service = true;
-	if (WAIT_OBJECT_0 != WaitForSingleObject(hLockS, 0))
-		Runs_as_service = true;
+		if (hLockS == NULL) Runs_as_service = true;
+		if (WAIT_OBJECT_0 != WaitForSingleObject(hLockS, 0))
+			Runs_as_service = true;
+	}
 
 	//Offset Fahrenheit to Celsius
 	if (this->SmartLevels[0].temp >= 80) Fahrenheit = true;
 
 	// Set ProcessPriority
 	bool _SPC;
-	switch (ProcessPriority) {
+	switch (this->ProcessPriority) {
 	case 5: _SPC = SetPriorityClass(GetCurrentProcess(), REALTIME_PRIORITY_CLASS); break;
 	case 4: _SPC = SetPriorityClass(GetCurrentProcess(), HIGH_PRIORITY_CLASS); break;
 	case 3: _SPC = SetPriorityClass(GetCurrentProcess(), ABOVE_NORMAL_PRIORITY_CLASS); break;
@@ -640,7 +653,7 @@ FANCONTROL::ReadConfig(const char* configfile)
 	}
 	this->Trace(buf);
 
-	sprintf_s(buf, sizeof(buf), "  IgnoreSensors= %s, ProcessPriority= %d, IconCycle= %d", IgnoreSensors, ProcessPriority, IconCycle);
+	sprintf_s(buf, sizeof(buf), "  IgnoreSensors= %s, ProcessPriority= %d, IconCycle= %d", IgnoreSensors, this->ProcessPriority, IconCycle);
 	this->Trace(buf);
 
 	sprintf_s(buf, sizeof(buf), "  BluetoothEDR= %d, NoWaitMessage= %d, ShowBiasedTemps= %d", this->BluetoothEDR, NoWaitMessage, ShowBiasedTemps);
@@ -674,7 +687,7 @@ FANCONTROL::ReadConfig(const char* configfile)
 
 	this->Trace("");
 
-	if (this->Log2csv == 1) {
+	if (!reload && this->Log2csv == 1) {
 		int	delfile = system("del TPFanControl_last_csv.txt && ren TPFanControl_csv.txt TPFanControl_last_csv.txt");
 
 		sprintf_s(buf, sizeof(buf), "time;%s;%s;%s;%s;%s;%s;%s;%s;%s;%s;%s;%s;rpm;fan;switch;", 
@@ -690,7 +703,6 @@ FANCONTROL::ReadConfig(const char* configfile)
 	this->MaxTemp = 0;
 	this->iMaxTemp = 0;
 	this->iFarbeIconB = 10;
-	this->iFontIconB = 9;
 	this->lastfan1speed = 0;
 	this->lastfan2speed = 0;
 	this->fan1speed = 0;

@@ -99,6 +99,7 @@ protected:
 	int iFontIconB;
 	int icontemp;
 	int Cycle;
+	int ProcessPriority;
 	int IconCycle;
 	int ReIcCycle;
 	int NoExtSensor;
@@ -243,7 +244,16 @@ protected:
 	bool isLidClosed = false;
 	int previousModeBeforeLidClose = -1;
 	// misc.cpp
-	int ReadConfig(const char* filename);
+	int ReadConfig(const char* filename, bool reload = false);
+
+	// settings.cpp
+	void ShowSettingsDialog();
+
+	void ApplySettingsAfterReload(int oldShowTempIcon, int oldActiveMode, int oldStartMinimized, int oldSlimDialog);
+
+	void RegisterConfiguredHotkeys();
+
+	void ApplySmartProfile(int profile);
 
 	void Trace(const char* text);
 

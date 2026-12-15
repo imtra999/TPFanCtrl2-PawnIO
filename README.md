@@ -34,6 +34,8 @@ Windows 10 or 11 is required to run the program. Windows XP, Vista, 7, and 8 may
 
 ## Configuring
 
+Most options can also be edited in the GUI: right-click the tray icon and choose **Settings...**. The settings dialog covers modes and timing, Smart Fan profiles (with a level editor), sensors and offsets, interface/logging options and hotkeys. It saves changes back to `TPFanControl.ini` and applies them immediately; `Start minimized` and `Slim dialog` take effect after a restart.
+
 You can configure the behaviour of the program by editing the values inside the `TPFanControl.ini` file that comes with the program,
 
 The `TPFanControl.ini` file should always be in the same directory as the `fancontrol.exe` executable file.
