@@ -323,9 +323,10 @@ FANCONTROL::SmartControl(void) {
 		this->Trace(obuf);
 	}
 
-  newfanctrl = -1;
-
-	if ((fanctrl > 7 && (fanctrl != 64 || !Lev64Norm)) || this->PreviousMode == 3 || this->PreviousMode == 1) {
+	// A new curve has no previous level. Select by temperature alone on
+	// the first sample, even if the EC still reports the old curve's speed.
+	if (PreviousMode != 2) LastSmartLevel = -1;
+	if (LastSmartLevel < 0 || (fanctrl > 7 && (fanctrl != 64 || !Lev64Norm))) {
 		newfanctrl = 0;
 		levelIndex = 0;
 		fanctrl = 0;
@@ -350,22 +351,21 @@ FANCONTROL::SmartControl(void) {
 		}
 	}
 
-	// fan speed ramp up or down?
-	if (newfanctrl != -1 && newfanctrl != this->State.FanCtrl) {
-
-		SMARTENTRY newLevel = this->SmartLevels[levelIndex];
-		if (LastSmartLevel >= 0 && PreviousMode == 2) {
-			bool cooling = MaxTemp < SmartLevels[LastSmartLevel].temp;
-			if (cooling ? MaxTemp > newLevel.temp - newLevel.hystDown
-			            : MaxTemp < newLevel.temp + newLevel.hystUp)
-				return;
-		}
-
-		if (this->SetFan("Smart", newfanctrl))
-			this->LastSmartLevel = levelIndex;
+	if (newfanctrl == -1) return;
+	if (newfanctrl == State.FanCtrl) {
+		if (LastSmartLevel < 0) LastSmartLevel = levelIndex;
+		return;
+	}
+	if (LastSmartLevel >= 0) {
+		const SMARTENTRY& newLevel = SmartLevels[levelIndex];
+		bool cooling = MaxTemp < SmartLevels[LastSmartLevel].temp;
+		if (cooling ? MaxTemp > newLevel.temp - newLevel.hystDown
+		            : MaxTemp < newLevel.temp + newLevel.hystUp)
+			return;
 	}
 
-	return;
+	if (SetFan("Smart", newfanctrl))
+		LastSmartLevel = levelIndex;
 }
 
 //-------------------------------------------------------------------------

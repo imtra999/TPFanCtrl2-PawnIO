@@ -1487,7 +1487,7 @@ void FANCONTROL::ShowSettingsDialog() {
 		::MessageBoxA(hwndDialog, "Cannot read TPFanControl.ini.", "TPFanControl", MB_OK | MB_ICONERROR);
 		return;
 	}
-	ctx.smartProfile = 0;
+	ctx.smartProfile = ctx.state.profile2Enabled ? IndSmartLevel : 0;
 	ctx.selectedLevel = -1;
 	ctx.sensorIndex = 0;
 
