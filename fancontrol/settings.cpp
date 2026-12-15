@@ -380,6 +380,7 @@ bool LoadSettingsFromIni(const char* path, SettingsState* s) {
 			}
 		}
 	}
+	if (file.bad()) return false;
 
 	if (parsedCount1 > 0) {
 		s->levelCount1 = parsedCount1;
@@ -507,9 +508,17 @@ bool SaveSettingsToIni(const char* path, const SettingsState& s, std::string* er
 	{
 		std::ifstream in(path, std::ios::binary);
 		if (in.is_open()) {
-			std::ostringstream ss;
-			ss << in.rdbuf();
-			content = ss.str();
+			char block[4096];
+			while (in.read(block, sizeof(block)) || in.gcount())
+				content.append(block, static_cast<size_t>(in.gcount()));
+			if (in.bad() || !in.eof()) {
+				if (error) *error = "Cannot read existing configuration.";
+				return false;
+			}
+		}
+		else if (errno != ENOENT) {
+			if (error) *error = "Cannot open existing configuration.";
+			return false;
 		}
 	}
 	bool useCrLf = (content.find("\r\n") != std::string::npos) || content.empty();
@@ -615,14 +624,12 @@ bool SaveSettingsToIni(const char* path, const SettingsState& s, std::string* er
 	for (size_t i = 0; i < outputLines.size(); ++i) {
 		out << outputLines[i] << eol;
 	}
-	out.flush();
+	out.close();
 	if (!out.good()) {
-		out.close();
 		DeleteFileA(tmpPath.c_str());
 		if (error) *error = "Cannot write temporary configuration file.";
 		return false;
 	}
-	out.close();
 
 	if (!MoveFileExA(tmpPath.c_str(), path, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
 		DWORD err = ::GetLastError();
@@ -734,7 +741,7 @@ bool ApplyGeneralPage(SettingsContext* ctx, HWND h) {
 	if (!RequireIntRange(h, IDC_SET_MANEXIT, "Manual exit temperature", 0, 300, &s->manModeExit)) return false;
 	if (!RequireIntRange(h, IDC_SET_BEEPFREQ, "Fan beep frequency", 0, 5000, &s->fanBeepFreq)) return false;
 	if (!RequireIntRange(h, IDC_SET_BEEPDUR, "Fan beep duration", 0, 5000, &s->fanBeepDur)) return false;
-	if (!RequireIntRange(h, IDC_SET_FANLOWBYTE, "Fan speed low byte", 0, 255, &s->fanSpeedLowByte)) return false;
+	if (!RequireIntRange(h, IDC_SET_FANLOWBYTE, "Fan speed low byte", 0, 254, &s->fanSpeedLowByte)) return false;
 	s->useTWR = GetCheck(h, IDC_SET_USETWR);
 	return true;
 }
@@ -989,10 +996,6 @@ INT_PTR CALLBACK SmartPageProc(HWND hwndDlg, UINT uMsg, WPARAM wParam, LPARAM lP
 					SetProfileLabel(ctx, ctx->smartProfile, name);
 					ctx->smartProfile = newSel;
 					ctx->selectedLevel = -1;
-					if (newSel == 1) {
-						ctx->state.profile2Enabled = 1;
-						SetCheck(hwndDlg, IDC_SET_SM2_ENABLE, 1);
-					}
 					::SetDlgItemTextA(hwndDlg, IDC_SET_SM_NAME, GetProfileLabel(ctx, newSel));
 					RefreshSmartList(ctx, hwndDlg);
 					LoadLevelFields(ctx, hwndDlg);
@@ -1010,16 +1013,17 @@ INT_PTR CALLBACK SmartPageProc(HWND hwndDlg, UINT uMsg, WPARAM wParam, LPARAM lP
 			break;
 
 		case IDC_SET_LVL_ADD:
-			if (ctx) { AddLevel(ctx, hwndDlg); return TRUE; }
-			break;
-
 		case IDC_SET_LVL_UPDATE:
-			if (ctx) { UpdateLevel(ctx, hwndDlg); return TRUE; }
-			break;
-
 		case IDC_SET_LVL_DELETE:
-			if (ctx) { DeleteLevel(ctx, hwndDlg); return TRUE; }
-			break;
+			if (!ctx) break;
+			if (ctx->smartProfile == 1 && !GetCheck(hwndDlg, IDC_SET_SM2_ENABLE)) {
+				ShowSettingsError(hwndDlg, "Enable Smart Mode 2 before editing its levels.");
+				return TRUE;
+			}
+			if (LOWORD(wParam) == IDC_SET_LVL_ADD) AddLevel(ctx, hwndDlg);
+			else if (LOWORD(wParam) == IDC_SET_LVL_UPDATE) UpdateLevel(ctx, hwndDlg);
+			else DeleteLevel(ctx, hwndDlg);
+			return TRUE;
 
 		default:
 			break;
@@ -1374,6 +1378,7 @@ void FANCONTROL::RegisterConfiguredHotkeys() {
 }
 
 void FANCONTROL::ApplySmartProfile(int profile) {
+	this->LastSmartLevel = -1;
 	if (profile == 1 && this->SmartLevels2[0].temp2 != 0) {
 		for (int i = 0; i < 32; ++i) {
 			this->SmartLevels[i].temp = this->SmartLevels2[i].temp2;
@@ -1398,13 +1403,6 @@ void FANCONTROL::ApplySettingsAfterReload(int oldShowTempIcon, int oldActiveMode
 		int oldStartMinimized, int oldSlimDialog) {
 	HWND h = this->hwndDialog;
 	if (!h) return;
-
-	if (oldActiveMode != 0 && this->ActiveMode == 0) {
-		int saved = this->ActiveMode;
-		this->ActiveMode = oldActiveMode;
-		this->SetFan("Monitoring only", 0x80);
-		this->ActiveMode = saved;
-	}
 
 	BOOL active = (this->ActiveMode != 0);
 	::EnableWindow(::GetDlgItem(h, 8300), active);
@@ -1484,7 +1482,11 @@ void FANCONTROL::ShowSettingsDialog() {
 	SettingsContext ctx;
 	memset(&ctx, 0, sizeof(ctx));
 	InitSettingsDefaults(&ctx.state);
-	LoadSettingsFromIni("TPFanControl.ini", &ctx.state);
+	if (!LoadSettingsFromIni("TPFanControl.ini", &ctx.state) &&
+		::GetFileAttributesA("TPFanControl.ini") != INVALID_FILE_ATTRIBUTES) {
+		::MessageBoxA(hwndDialog, "Cannot read TPFanControl.ini.", "TPFanControl", MB_OK | MB_ICONERROR);
+		return;
+	}
 	ctx.smartProfile = 0;
 	ctx.selectedLevel = -1;
 	ctx.sensorIndex = 0;
@@ -1544,6 +1546,11 @@ void FANCONTROL::ShowSettingsDialog() {
 	int oldActiveMode = this->ActiveMode;
 	int oldStartMinimized = this->StartMinimized;
 	int oldSlimDialog = this->SlimDialog;
+	if (oldActiveMode && !ctx.state.active && !SetFan("Monitoring only", 0x80)) {
+		::MessageBoxA(hwndDialog, "Could not return fan control to BIOS. Settings were not saved.",
+			"TPFanControl", MB_OK | MB_ICONERROR);
+		return;
+	}
 
 	std::string error;
 	if (!SaveSettingsToIni("TPFanControl.ini", ctx.state, &error)) {
@@ -1553,6 +1560,10 @@ void FANCONTROL::ShowSettingsDialog() {
 		return;
 	}
 
-	this->ReadConfig("TPFanControl.ini", true);
+	if (!this->ReadConfig("TPFanControl.ini", true)) {
+		::MessageBoxA(hwndDialog, "Settings saved, but TPFanControl.ini could not be reloaded.",
+			"TPFanControl", MB_OK | MB_ICONERROR);
+		return;
+	}
 	this->ApplySettingsAfterReload(oldShowTempIcon, oldActiveMode, oldStartMinimized, oldSlimDialog);
 }

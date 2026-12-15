@@ -33,11 +33,9 @@ bool PawnIoHasThinkpadEC();
 bool PawnIoHasAcpiEC();
 
 // Byte-wide port I/O routed to the loaded module that permits the port.
-// Returns 0xFF if the port is not available or the call failed.
-UCHAR PawnIoReadPort(USHORT port);
-
-// Writes a byte to the port; silently ignored if the port is not available.
-void PawnIoWritePort(USHORT port, UCHAR value);
+// Keep transfer failures distinct from valid data (including 0xFF).
+bool PawnIoReadPort(USHORT port, char& value);
+bool PawnIoWritePort(USHORT port, UCHAR value);
 
 // Description of the last PawnIoInit failure (empty string on success).
 const char* PawnIoGetLastError();

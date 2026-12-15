@@ -117,15 +117,15 @@ bool ExecuteFunction(HANDLE handle, const char* functionName,
 	return ::DeviceIoControl(handle, IOCTL_PIO_EXECUTE_FN,
 		inputBuffer, inputSize,
 		outputCells, outputSize,
-		&bytesReturned, NULL) != FALSE;
+		&bytesReturned, NULL) != FALSE && bytesReturned == outputSize;
 }
 
-bool ReadPortFromModule(HANDLE handle, USHORT port, UCHAR* value) {
+bool ReadPortFromModule(HANDLE handle, USHORT port, char& value) {
 	UINT64 input[1] = { port };
 	UINT64 output[1] = { 0xFF };
 	if (!ExecuteFunction(handle, "ioctl_pio_read", input, 1, output, 1))
 		return false;
-	*value = static_cast<UCHAR>(output[0] & 0xFF);
+	value = static_cast<char>(output[0] & 0xFF);
 	return true;
 }
 
@@ -196,28 +196,18 @@ void PawnIoShutdown() {
 	}
 }
 
-UCHAR PawnIoReadPort(USHORT port) {
-	UCHAR value = 0xFF;
-	if (IsThinkpadPort(port)) {
-		if (g_thinkpadHandle != INVALID_HANDLE_VALUE &&
-				ReadPortFromModule(g_thinkpadHandle, port, &value))
-			return value;
-	}
-	else if (IsAcpiPort(port)) {
-		if (g_acpiHandle != INVALID_HANDLE_VALUE &&
-				ReadPortFromModule(g_acpiHandle, port, &value))
-			return value;
-	}
-	return 0xFF;
+bool PawnIoReadPort(USHORT port, char& value) {
+	if (IsThinkpadPort(port) && PawnIoHasThinkpadEC())
+		return ReadPortFromModule(g_thinkpadHandle, port, value);
+	if (IsAcpiPort(port) && PawnIoHasAcpiEC())
+		return ReadPortFromModule(g_acpiHandle, port, value);
+	return false;
 }
 
-void PawnIoWritePort(USHORT port, UCHAR value) {
-	if (IsThinkpadPort(port)) {
-		if (g_thinkpadHandle != INVALID_HANDLE_VALUE)
-			WritePortToModule(g_thinkpadHandle, port, value);
-	}
-	else if (IsAcpiPort(port)) {
-		if (g_acpiHandle != INVALID_HANDLE_VALUE)
-			WritePortToModule(g_acpiHandle, port, value);
-	}
+bool PawnIoWritePort(USHORT port, UCHAR value) {
+	if (IsThinkpadPort(port) && PawnIoHasThinkpadEC())
+		return WritePortToModule(g_thinkpadHandle, port, value);
+	if (IsAcpiPort(port) && PawnIoHasAcpiEC())
+		return WritePortToModule(g_acpiHandle, port, value);
+	return false;
 }

@@ -36,6 +36,8 @@ Windows 10 or 11 is required to run the program. Windows XP, Vista, 7, and 8 may
 
 Most options can also be edited in the GUI: right-click the tray icon and choose **Settings...**. The settings dialog covers modes and timing, Smart Fan profiles (with a level editor), sensors and offsets, interface/logging options and hotkeys. It saves changes back to `TPFanControl.ini` and applies them immediately; `Start minimized` and `Slim dialog` take effect after a restart.
 
+If no usable temperature readings remain (including when all active sensors are ignored), Smart and Manual modes return fan control to the BIOS. Select Smart or Manual again after checking the sensors.
+
 You can configure the behaviour of the program by editing the values inside the `TPFanControl.ini` file that comes with the program,
 
 The `TPFanControl.ini` file should always be in the same directory as the `fancontrol.exe` executable file.
@@ -77,8 +79,7 @@ You can find additional information here on the ThinkPad Wiki: [https://thinkwik
 
 Building this program requires Microsoft Visual Studio 2022 Community
 
-The project should have the correct configuration upon opening the project file `fancontrol.sln`, though you might have to manually copy and paste the `.ini` file into 
-the Debug folder to test the built program
+The build copies `TPFanControl.ini` to the output folder only if it is missing. Rebuilding preserves settings saved next to the executable.
 
 The project currently builds with the configuration: `Debug` `Win32` (You will need admin permission to run the built program)
 

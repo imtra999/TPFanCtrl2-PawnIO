@@ -814,11 +814,6 @@ FANCONTROL::DlgProc(HWND
 			break;
 
 		case 2: // update window title
-			if (this->CurrentMode == 3 && this->MaxTemp > this->ManModeExitInternal) {
-				this->ModeToDialog(2);
-				::PostMessage(this->hwndDialog, WM__GETDATA, 0, 0);
-			}
-
 			res = this->IsMinimized();
 			if (res && strcmp(this->LastTitle, this->Title2) != 0)
 			{
@@ -1189,7 +1184,7 @@ FANCONTROL::DlgProc(HWND
 					}
 				}
 				::SetDlgItemText(this->hwndDialog, 8101, templist2);
-				this->icontemp = this->State.Sensors[iMaxTemp];
+				this->icontemp = this->MaxTemp;
 			};
 			//end temp display
 
@@ -1441,14 +1436,14 @@ FANCONTROL::DlgProc(HWND
 			}
 		}
 		else {
+			this->ReadErrorCount++;
 			sprintf_s(buf, sizeof(buf), "Warning: can't read Status, read error count = %d", this->ReadErrorCount);
 			this->Trace(buf);
 			sprintf_s(buf, sizeof(buf), "We will close to BIOS-Mode after %d consecutive read errors", this->MaxReadErrors);
 			this->Trace(buf);
-			this->ReadErrorCount++;
 
 			// after so many consecutive read errors, try to switch back to bios mode
-			if (this->ReadErrorCount > this->MaxReadErrors) {
+			if (this->ReadErrorCount >= this->MaxReadErrors) {
 				this->ModeToDialog(1);
 				ok = this->SetFan("Max. Errors", 0x80);
 				if (ok) {
@@ -1712,7 +1707,6 @@ void FANCONTROL::ProcessTextIcons(void) {
 					_itoa_s((this->icontemp * 9 / 5) + 32, str_value, sizeof(str_value), 10);
 				else
 					_itoa_s(this->icontemp, str_value, sizeof(str_value), 10);
-				sprintf_s(str_value, sizeof(str_value), "%s", str_value);
 				ppTbTextIcon[i]->ChangeText(str_value, this->gSensorNames[iMaxTemp], iFarbeIconB, iFontIconB, myszTip);
 			}
 		}

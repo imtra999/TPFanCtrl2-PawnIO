@@ -30,6 +30,12 @@ FANCONTROL::ReadConfig(const char* configfile, bool reload)
 
 	int i, ok = false, lcnt1 = 0, lcnt2 = 0;
 	int prevProfile = reload ? this->IndSmartLevel : 0;
+	FILE* f;
+	errno_t errf = fopen_s(&f, configfile, "r");
+	if (reload && errf) return false;
+	HK_BIOS_Method = HK_Manual_Method = HK_Smart_Method = 0;
+	HK_SM1_Method = HK_SM2_Method = HK_TG_BS_Method = 0;
+	HK_TG_BM_Method = HK_TG_MS_Method = HK_TG_12_Method = 0;
 
 	this->ProcessPriority = 2;
 	this->iFontIconB = 9;
@@ -54,13 +60,9 @@ FANCONTROL::ReadConfig(const char* configfile, bool reload)
 	//
 	// read from file
 	//
-	FILE* f;
-	errno_t errf = fopen_s(&f, configfile, "r");
 	if (!errf) {
-		while (!feof(f)) {
-			strcpy_s(buf, sizeof(buf), "");
-
-			fgets(buf, sizeof(buf), f);
+		while (fgets(buf, sizeof(buf), f)) {
+			buf[strcspn(buf, "\r\n")] = '\0';
 
 			if (buf[0] == '/' || buf[0] == '#' || buf[0] == ';')
 				continue;
@@ -105,30 +107,16 @@ FANCONTROL::ReadConfig(const char* configfile, bool reload)
 				continue;
 			}
 
-			if (_strnicmp(buf, "MenuLabelSM1=", 13) == 0) {
-				char* p = buf + 13, * p2 = this->MenuLabelSM1;
-				while (*p != '/') {	// copy until '/' excluding tab, carr ret, new line
-					if (*p != '\t' && *p != '\r' && *p != '\n')
-						*p2++ = *p;
-					p++;
-				}
-				*p2 = '\0';
-				continue;
-			}
-
-			if (_strnicmp(buf, "MenuLabelSM2=", 13) == 0) {
-				char* p = buf + 13, * p2 = this->MenuLabelSM2;
-				while (*p != '/') {	// copy until '/' excluding tab, carr ret, new line
-					if (*p != '\t' && *p != '\r' && *p != '\n')
-						*p2++ = *p;
-					p++;
-				}
-				*p2 = '\0';
+			if (_strnicmp(buf, "MenuLabelSM1=", 13) == 0 || _strnicmp(buf, "MenuLabelSM2=", 13) == 0) {
+				char* label = buf[11] == '1' ? MenuLabelSM1 : MenuLabelSM2;
+				buf[13 + strcspn(buf + 13, "/\t")] = '\0';
+				strncpy_s(label, sizeof(MenuLabelSM1), buf + 13, _TRUNCATE);
 				continue;
 			}
 
 			if (_strnicmp(buf, "FanSpeedLowByte=", 16) == 0) {
-				this->FanSpeedLowByte = atoi(buf + 16);
+				int address = atoi(buf + 16);
+				if (address >= 0 && address < 255) this->FanSpeedLowByte = address;
 				continue;
 			}
 
@@ -144,16 +132,22 @@ FANCONTROL::ReadConfig(const char* configfile, bool reload)
 				continue;
 			}
 
-			if (_strnicmp(buf, "level=", 6) == 0) {
-				sscanf_s(buf + 6, "%d %d %d %d", &this->SmartLevels[lcnt1].temp, &this->SmartLevels[lcnt1].fan, &this->SmartLevels[lcnt1].hystUp, &this->SmartLevels[lcnt1].hystDown);
-				sscanf_s(buf + 6, "%d %d %d %d", &this->SmartLevels1[lcnt1].temp1, &this->SmartLevels1[lcnt1].fan1, &this->SmartLevels1[lcnt1].hystUp1, &this->SmartLevels1[lcnt1].hystDown1);
-				lcnt1++;
-				continue;
-			}
-
-			if (_strnicmp(buf, "level2=", 7) == 0) {
-				sscanf_s(buf + 7, "%d %d %d %d", &this->SmartLevels2[lcnt2].temp2, &this->SmartLevels2[lcnt2].fan2, &this->SmartLevels2[lcnt2].hystUp2, &this->SmartLevels2[lcnt2].hystDown2);
-				lcnt2++;
+			bool second = _strnicmp(buf, "level2=", 7) == 0;
+			if (second || _strnicmp(buf, "level=", 6) == 0) {
+				SMARTENTRY level = {};
+				if (sscanf_s(buf + (second ? 7 : 6), "%d %d %d %d",
+					&level.temp, &level.fan, &level.hystUp, &level.hystDown) < 2 ||
+					level.temp < 0 || level.temp > 300 || level.fan < 0 || level.fan > 255 ||
+					level.hystUp < 0 || level.hystUp > 100 || level.hystDown < 0 || level.hystDown > 100)
+					continue;
+				// Reserve the final slot for the end marker.
+				if (second) {
+					if (lcnt2 < ARRAYMAX(SmartLevels2) - 1)
+						SmartLevels2[lcnt2++] = {level.temp, level.fan, level.hystUp, level.hystDown};
+				}
+				else if (lcnt1 < ARRAYMAX(SmartLevels1) - 1) {
+					SmartLevels1[lcnt1++] = {level.temp, level.fan, level.hystUp, level.hystDown};
+				}
 				continue;
 			}
 
@@ -481,7 +475,7 @@ FANCONTROL::ReadConfig(const char* configfile, bool reload)
 
 			if (_strnicmp(buf, "IgnoreSensors=", 14) == 0) {
 				char* p = buf + 14, * p2 = this->IgnoreSensors;
-				while (*p) {	// copy excluding space and tab
+				while (*p && p2 < IgnoreSensors + sizeof(IgnoreSensors) - 1) {
 					if (*p != ' ' && *p != '\t' && *p != '\r' && *p != '\n')
 						*p2++ = *p;
 					p++;
@@ -495,9 +489,7 @@ FANCONTROL::ReadConfig(const char* configfile, bool reload)
 
 		// end marker for smart levels array
 		if (lcnt1) {
-			this->SmartLevels[lcnt1].temp = -1;
 			this->SmartLevels1[lcnt1].temp1 = -1;
-			this->SmartLevels[lcnt1].fan = 0x80;
 			this->SmartLevels1[lcnt1].fan1 = 0x80;
 		}
 
@@ -550,7 +542,7 @@ FANCONTROL::ReadConfig(const char* configfile, bool reload)
 	}
 
 	//Offset Fahrenheit to Celsius
-	if (this->SmartLevels[0].temp >= 80) Fahrenheit = true;
+	Fahrenheit = SmartLevels1[0].temp1 >= 80;
 
 	// Set ProcessPriority
 	bool _SPC;
@@ -770,7 +762,7 @@ FANCONTROL::IsMinimized(void) const {
 //-------------------------------------------------------------------------
 void
 FANCONTROL::Trace(const char* text) {
-	char trace[16384] = "", datebuf[128] = "", line[512] = "";
+	char trace[16384] = "", datebuf[128] = "", line[1152] = "";
 
 	this->CurrentDateTimeLocalized(datebuf, sizeof(datebuf));
 

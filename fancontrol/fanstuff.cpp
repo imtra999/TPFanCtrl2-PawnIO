@@ -21,7 +21,6 @@
 #include "pawnio.h"
 
 #define TP_ECOFFSET_FAN         (char)0x2F    // 1 byte (binary xyzz zzz)
-#define TP_ECOFFSET_FANSPEED    (char)0x84    // 16 bit word, lo/hi byte
 #define TP_ECOFFSET_TEMP0       (char)0x78    // 8 temp sensor bytes from here
 #define TP_ECOFFSET_TEMP1       (char)0xC0    // 4 temp sensor bytes from here
 #define TP_ECOFFSET_FAN_SWITCH  (char)0x31
@@ -39,7 +38,7 @@ FANCONTROL::HandleData(void) {
 	int i, maxtemp, imaxtemp, ok = 0;
 
 	// build a list of sensors to ignore, separated by "|", e.g. "|XC1|BAT|CPU|"
-	char what[16], list[128];
+	char what[16], list[sizeof(this->IgnoreSensors) + 2];
 	sprintf_s(list, sizeof(list), "|%s|", this->IgnoreSensors);
 	for (i = 0; list[i] != '\0'; i++) {
 		if (list[i] == ',')
@@ -48,29 +47,13 @@ FANCONTROL::HandleData(void) {
 
 	maxtemp = 0;
 	imaxtemp = 0;
-	int senstemp;
-	for (i = 0; i < 12; i++) {
-		sprintf_s(what, sizeof(what), "|%s|", this->State.SensorName[i]);
-
-		if (this->State.Sensors[i] != 0x80 && this->State.Sensors[i] != 0x00 && strstr(list, what) == 0) {
-			int isens = this->State.Sensors[i];
-			int ioffs = this->SensorOffset[i].offs;
-
-			int calcTemp = isens - SensorOffset[i].offs;
-			if (isens >= SensorOffset[i].hystMin && isens <= SensorOffset[i].hystMax)
-				ioffs = 0;
-
-			if (ShowBiasedTemps)
-				senstemp = isens - ioffs;
-			else
-				senstemp = isens;
-
-			if (senstemp < 128) {
-				maxtemp = __max(senstemp, maxtemp);
-				if (maxtemp <= senstemp)
-					imaxtemp = i;
-			}
-		}
+	for (i = 0; i < ARRAYMAX(State.Sensors); i++) {
+		int temp = State.Sensors[i];
+		if (temp == 0 || temp >= 128 || temp < maxtemp) continue;
+		sprintf_s(what, sizeof(what), "|%s|", State.SensorName[i]);
+		if (strstr(list, what)) continue;
+		maxtemp = temp;
+		imaxtemp = i;
 	}
 
 	this->MaxTemp = maxtemp;
@@ -178,7 +161,7 @@ FANCONTROL::HandleData(void) {
 
 	::SetDlgItemText(this->hwndDialog, 8101, templist2);
 
-	this->icontemp = this->State.Sensors[iMaxTemp];
+	this->icontemp = this->MaxTemp;
 
 	// compact single line status (combined)
 	strcpy_s(templist, sizeof(templist), "");
@@ -232,6 +215,19 @@ FANCONTROL::HandleData(void) {
 
 	this->CurrentModeFromDialog();
 	this->ShowAllFromDialog();
+	// No usable reading is not a cold machine. Keep retrying a failed
+	// handoff instead of applying the lowest Smart level or manual speed.
+	if (ActiveMode && MaxTemp == 0 && (CurrentMode == 2 || CurrentMode == 3)) {
+		if (!SetFan("No usable temperature sensors, switching to BIOS", 0x80))
+			return false;
+		ModeToDialog(1);
+		CurrentMode = PreviousMode = 1;
+		return true;
+	}
+	if (this->CurrentMode == 3 && this->MaxTemp > this->ManModeExitInternal) {
+		this->ModeToDialog(2);
+		this->CurrentMode = 2;
+	}
 
 	switch (this->CurrentMode) {
 
@@ -299,9 +295,6 @@ FANCONTROL::HandleData(void) {
 
 	this->PreviousMode = this->CurrentMode;
 
-	if (this->CurrentMode == 3 && this->MaxTemp > this->ManModeExitInternal)
-		this->CurrentMode = 2;
-
 	return ok;
 }
 
@@ -361,23 +354,15 @@ FANCONTROL::SmartControl(void) {
 	if (newfanctrl != -1 && newfanctrl != this->State.FanCtrl) {
 
 		SMARTENTRY newLevel = this->SmartLevels[levelIndex];
-		if (this->LastSmartLevel < 0) { // ignore hyst on first time setting fan
+		if (LastSmartLevel >= 0 && PreviousMode == 2) {
+			bool cooling = MaxTemp < SmartLevels[LastSmartLevel].temp;
+			if (cooling ? MaxTemp > newLevel.temp - newLevel.hystDown
+			            : MaxTemp < newLevel.temp + newLevel.hystUp)
+				return;
+		}
+
+		if (this->SetFan("Smart", newfanctrl))
 			this->LastSmartLevel = levelIndex;
-			this->SetFan("Smart", newfanctrl);
-			return;
-		}
-
-		if (this->MaxTemp < this->SmartLevels[this->LastSmartLevel].temp) {
-			if (this->MaxTemp > newLevel.temp - newLevel.hystDown)
-				return; // cooling
-		}
-		else {
-			if (this->MaxTemp < newLevel.temp + newLevel.hystUp)
-				return; // rising 
-		}
-
-		this->LastSmartLevel = levelIndex; 
-		this->SetFan("Smart", newfanctrl);
 	}
 
 	return;
@@ -389,8 +374,6 @@ FANCONTROL::SmartControl(void) {
 int
 FANCONTROL::SetFan(const char* source, int fanctrl, bool final) {
 	int ok = 0;
-	int fan1_ok = 0;
-	int fan2_ok = 0;
 	char obuf[256] = "", obuf2[256], datebuf[128];
 
 	if (this->FanBeepFreq && this->FanBeepDura)
@@ -399,40 +382,32 @@ FANCONTROL::SetFan(const char* source, int fanctrl, bool final) {
 	this->CurrentDateTimeLocalized(datebuf, sizeof(datebuf));
 
 	sprintf_s(obuf + strlen(obuf), sizeof(obuf) - strlen(obuf), "%s: Set fan control to 0x%02x, ", source, fanctrl);
-	if (this->IndSmartLevel == 1 && this->SmartLevels2[0].temp2 != 0 && source == "Smart")
-		sprintf_s(obuf + strlen(obuf), sizeof(obuf) - strlen(obuf), "Mode 2, ");
-	if (this->IndSmartLevel == 0 && this->SmartLevels2[0].temp2 != 0 && source == "Smart")
-		sprintf_s(obuf + strlen(obuf), sizeof(obuf) - strlen(obuf), "Mode 1, ");
+	if (this->SmartLevels2[0].temp2 != 0 && strcmp(source, "Smart") == 0)
+		sprintf_s(obuf + strlen(obuf), sizeof(obuf) - strlen(obuf), "Mode %d, ", IndSmartLevel + 1);
 	sprintf_s(obuf + strlen(obuf), sizeof(obuf) - strlen(obuf), "Result: ");
 
 	if (this->ActiveMode && !this->FinalSeen) {
 		if (!this->LockECAccess()) return false;
 
 		for (int i = 0; i < 5; i++) {
-			// set new fan level
-			ok = this->WriteByteToEC(TP_ECOFFSET_FAN_SWITCH, TP_ECVALUE_SELFAN1);
-			ok = this->WriteByteToEC(TP_ECOFFSET_FAN, fanctrl);
-
+			bool fan1 = WriteByteToEC(TP_ECOFFSET_FAN_SWITCH, TP_ECVALUE_SELFAN1)
+				&& WriteByteToEC(TP_ECOFFSET_FAN, fanctrl);
+			::Sleep(100);
+			bool fan2 = WriteByteToEC(TP_ECOFFSET_FAN_SWITCH, TP_ECVALUE_SELFAN2)
+				&& WriteByteToEC(TP_ECOFFSET_FAN, fanctrl);
 			::Sleep(100);
 
-			ok = this->WriteByteToEC(TP_ECOFFSET_FAN_SWITCH, TP_ECVALUE_SELFAN2);
-			ok = this->WriteByteToEC(TP_ECOFFSET_FAN, fanctrl);
-
+			char actual;
+			fan2 = fan2 && ReadByteFromEC(TP_ECOFFSET_FAN, &actual) && actual == fanctrl;
 			::Sleep(100);
-
-			// verify completion of fan2
-			fan2_ok = this->ReadByteFromEC(TP_ECOFFSET_FAN, &this->State.FanCtrl);
-
+			// Always restore fan 1, even after a failed transfer.
+			bool restored = WriteByteToEC(TP_ECOFFSET_FAN_SWITCH, TP_ECVALUE_SELFAN1);
 			::Sleep(100);
-
-			// verify completion of fan1
-			ok = this->WriteByteToEC(TP_ECOFFSET_FAN_SWITCH, TP_ECVALUE_SELFAN1);
-
-			::Sleep(100);
-
-			fan1_ok = this->ReadByteFromEC(TP_ECOFFSET_FAN, &this->State.FanCtrl);
-
-			if (fan1_ok && fan2_ok) {
+			if (restored && ReadByteFromEC(TP_ECOFFSET_FAN, &actual)) {
+				State.FanCtrl = actual;
+				ok = fan1 && fan2 && actual == fanctrl;
+			}
+			if (ok) {
 				sprintf_s(obuf + strlen(obuf), sizeof(obuf) - strlen(obuf), "[i=%d] ", i);
 				break;
 			}
@@ -442,9 +417,8 @@ FANCONTROL::SetFan(const char* source, int fanctrl, bool final) {
 
 		this->FreeECAccess();
 
-		if (this->State.FanCtrl == fanctrl) {
+		if (ok) {
 			sprintf_s(obuf + strlen(obuf), sizeof(obuf) - strlen(obuf), "OK");
-			ok = true;
 			if (final)
 				this->FinalSeen = true;    // prevent further changes when setting final mode
 
@@ -467,7 +441,7 @@ FANCONTROL::SetFan(const char* source, int fanctrl, bool final) {
 	this->Trace(this->CurrentStatus);
 	this->Trace(obuf);
 
-	if (!final)
+	if (ok && !final)
 		::PostMessage(this->hwndDialog, WM__GETDATA, 0, 0);
 
 	return ok;
@@ -616,13 +590,14 @@ FANCONTROL::ReadEcRaw(FCSTATE* pfcstate) {
 	}
 
 	// Lo
-	if (!ReadByteFromEC(TP_ECOFFSET_FANSPEED, &pfcstate->Fan2SpeedLo)) {
+	const int rpm = this->FanSpeedLowByte;
+	if (!ReadByteFromEC(rpm, &pfcstate->Fan2SpeedLo)) {
 		this->Trace("failed to read FanSpeedLowByte 2 from EC");
 		return false;
 	}
 	
 	// Hi
-	if (!ReadByteFromEC(TP_ECOFFSET_FANSPEED + 1, &pfcstate->Fan2SpeedHi)) {
+	if (!ReadByteFromEC(rpm + 1, &pfcstate->Fan2SpeedHi)) {
 		this->Trace("failed to read FanSpeedHighByte 2 from EC");
 		return false;
 	}
@@ -636,13 +611,13 @@ FANCONTROL::ReadEcRaw(FCSTATE* pfcstate) {
 	}
 
 	// Lo
-	if (!ReadByteFromEC(TP_ECOFFSET_FANSPEED, &pfcstate->Fan1SpeedLo)) {
+	if (!ReadByteFromEC(rpm, &pfcstate->Fan1SpeedLo)) {
 		this->Trace("failed to read FanSpeedLowByte 1 from EC");
 		return false;
 	}
 	
 	// Hi
-	if (!ReadByteFromEC(TP_ECOFFSET_FANSPEED + 1, &pfcstate->Fan1SpeedHi)) {
+	if (!ReadByteFromEC(rpm + 1, &pfcstate->Fan1SpeedHi)) {
 		this->Trace("failed to read FanSpeedHighByte 1 from EC");
 		return false;
 	}
@@ -662,11 +637,7 @@ FANCONTROL::ReadEcRaw(FCSTATE* pfcstate) {
 
 			pfcstate->SensorName[idxtemp] = this->gSensorNames[idxtemp];
 
-			if (ReadByteFromEC(TP_ECOFFSET_TEMP0 + i, &pfcstate->Sensors[idxtemp])) {
-				if (this->ShowBiasedTemps)
-					pfcstate->Sensors[idxtemp] = pfcstate->Sensors[idxtemp] - this->SensorOffset[idxtemp].offs;
-			}
-			else {
+			if (!ReadByteFromEC(TP_ECOFFSET_TEMP0 + i, &pfcstate->Sensors[idxtemp])) {
 				this->Trace("failed to read a TEMP0 byte from EC");
 				return false;
 			}
@@ -682,11 +653,7 @@ FANCONTROL::ReadEcRaw(FCSTATE* pfcstate) {
 			if (!this->NoExtSensor) {
 				pfcstate->SensorName[idxtemp] = this->gSensorNames[idxtemp];
 
-				if (ReadByteFromEC(TP_ECOFFSET_TEMP1 + i, &pfcstate->Sensors[idxtemp])) {
-					if (this->ShowBiasedTemps)
-						pfcstate->Sensors[idxtemp] = pfcstate->Sensors[idxtemp] - this->SensorOffset[idxtemp].offs;
-				}
-				else {
+				if (!ReadByteFromEC(TP_ECOFFSET_TEMP1 + i, &pfcstate->Sensors[idxtemp])) {
 					this->Trace("failed to read a TEMP1 byte from EC");
 					return false;
 				}
@@ -698,8 +665,7 @@ FANCONTROL::ReadEcRaw(FCSTATE* pfcstate) {
 	else {
 		char data = -1;
 		char dataOut[16];
-		int iOK = false;
-		int iTimeout = 100;
+		char discarded;
 		int iTimeoutBuf = 1000;
 		int iTime = 0;
 		int iTick = 10;
@@ -714,27 +680,26 @@ FANCONTROL::ReadEcRaw(FCSTATE* pfcstate) {
 		}
 
 		for (iTime = 0; iTime < iTimeoutBuf; iTime += iTick) {    // wait for ec ready
-			data = (char)PawnIoReadPort(0x1604) & 0xff;          // or timeout iTimeoutBuf = 1000
+			if (!PawnIoReadPort(0x1604, data)) return false;
 			if (!data)                                            // ec is ready: ctrlprt = 0
 				break;
-			if (data & 0x50)                                    // some unrequested outputis waiting
-				PawnIoReadPort(0x161f);                          // clear data output
+			if ((data & 0x50) && !PawnIoReadPort(0x161f, discarded)) return false;
 			::Sleep(iTick);
 		}
 
-		PawnIoWritePort(0x1610, 0x20);                      // tell them we want to read
-		data = (char)PawnIoReadPort(0x1604) & 0xff;
+		if (data != 0) goto retry;
+		if (!PawnIoWritePort(0x1610, 0x20) || !PawnIoReadPort(0x1604, data)) return false;
 		if (!(data & 0x20))                                    // ec is not ready
 			goto retry;
 
 		for (int i = 1; i < 15; i++) {
-			PawnIoWritePort(0x1610 + i, 0x00);
+			if (!PawnIoWritePort(0x1610 + i, 0x00)) return false;
 		}
 
-		PawnIoWritePort(0x161f, 0x00);
+		if (!PawnIoWritePort(0x161f, 0x00)) return false;
 
 		for (iTime = 0; iTime < iTimeoutBuf; iTime++) {            // wait for full buffers to clear
-			data = (char)PawnIoReadPort(0x1604) & 0xff;          // or timeout iTimeoutBuf = 1000
+			if (!PawnIoReadPort(0x1604, data)) return false;
 			if (data == 0x50)
 				break;
 		}
@@ -743,7 +708,7 @@ FANCONTROL::ReadEcRaw(FCSTATE* pfcstate) {
 			goto retry;
 
 		for (int i = 0; i < 16; i++) {
-			dataOut[i] = PawnIoReadPort(0x1610 + i) & 0xff;
+			if (!PawnIoReadPort(0x1610 + i, dataOut[i])) return false;
 		}
 
 		pfcstate->SensorAddr[0] = 0x78;
@@ -793,6 +758,17 @@ FANCONTROL::ReadEcRaw(FCSTATE* pfcstate) {
 		pfcstate->SensorAddr[11] = 0xc3;
 		pfcstate->SensorName[11] = this->gSensorNames[11];
 		pfcstate->Sensors[11] = dataOut[13];
+	}
+
+	// Correct both read paths once, preserving unavailable sensor codes.
+	if (ShowBiasedTemps) {
+		for (i = 0; i < ARRAYMAX(pfcstate->Sensors); ++i) {
+			int raw = pfcstate->Sensors[i];
+			const SENSOROFFSET& offset = SensorOffset[i];
+			if (!raw || raw >= 128 || (raw >= offset.hystMin && raw <= offset.hystMax)) continue;
+			long long adjusted = raw - static_cast<long long>(offset.offs);
+			pfcstate->Sensors[i] = static_cast<char>(adjusted < 1 ? 1 : adjusted > 127 ? 127 : adjusted);
+		}
 	}
 
 	return ok;

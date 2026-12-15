@@ -75,7 +75,7 @@ WaitForFlags(USHORT port, char flags, int onoff = false, int timeout = 1000) {
 
 	// wait for flags to clear and reach desired state
 	for (time = 0; time < timeout; time += sleepTicks) {
-		data = (char)PawnIoReadPort(port);
+		if (!PawnIoReadPort(port, data)) return false;
 
 		int flagstate = (data & flags) != 0;
 		int	wantedstate = onoff != 0;
@@ -122,7 +122,7 @@ FANCONTROL::ReadByteFromEC(int offset, char* pdata) {
 	}
 
 	// indicate read operation desired
-	PawnIoWritePort(this->EC_CTRL, ACPI_EC_COMMAND_READ);
+	if (!PawnIoWritePort(this->EC_CTRL, ACPI_EC_COMMAND_READ)) return false;
 
 	// wait for IBF to clear (command byte removed from EC's input queue)
 	if (!WaitForFlags(this->EC_CTRL, ACPI_EC_FLAG_IBF)) {
@@ -131,19 +131,16 @@ FANCONTROL::ReadByteFromEC(int offset, char* pdata) {
 	}
 
 	// indicate read operation desired location
-	PawnIoWritePort(this->EC_DATA, offset);
+	if (!PawnIoWritePort(this->EC_DATA, offset)) return false;
 
-	// wait for IBF to clear (address byte removed from EC's input queue)
-	// Note: Techically we should also waitforflags(OBF,TRUE) here,
-	// (a byte being in the EC's output buffer being ready to read).
-	if (!WaitForFlags(this->EC_CTRL, ACPI_EC_FLAG_IBF)) {
+	// Consuming the address does not imply the response byte is ready.
+	if (!WaitForFlags(this->EC_CTRL, ACPI_EC_FLAG_IBF) ||
+		!WaitForFlags(this->EC_CTRL, ACPI_EC_FLAG_OBF, true)) {
 		this->Trace("readec: timed out #3");
 		return false;
 	}
 
-	*pdata = PawnIoReadPort(this->EC_DATA);
-
-	return TRUE;
+	return PawnIoReadPort(this->EC_DATA, *pdata);
 }
 
 //-------------------------------------------------------------------------
@@ -161,7 +158,7 @@ FANCONTROL::WriteByteToEC(int offset, char NewData) {
 	}
 
 	// indicate write operation desired
-	PawnIoWritePort(this->EC_CTRL, ACPI_EC_COMMAND_WRITE);
+	if (!PawnIoWritePort(this->EC_CTRL, ACPI_EC_COMMAND_WRITE)) return false;
 
 	// wait for IBF to clear (command byte removed from EC's input queue)
 	if (!WaitForFlags(this->EC_CTRL, ACPI_EC_FLAG_IBF)) {
@@ -170,7 +167,7 @@ FANCONTROL::WriteByteToEC(int offset, char NewData) {
 	}
 
 	// indicate write operation desired location
-	PawnIoWritePort(this->EC_DATA, offset);
+	if (!PawnIoWritePort(this->EC_DATA, offset)) return false;
 
 	// wait for IBF to clear (address byte removed from EC's input queue)
 	if (!WaitForFlags(this->EC_CTRL, ACPI_EC_FLAG_IBF)) {
@@ -179,7 +176,7 @@ FANCONTROL::WriteByteToEC(int offset, char NewData) {
 	}
 
 	// perform the write operation
-	PawnIoWritePort(this->EC_DATA, NewData);
+	if (!PawnIoWritePort(this->EC_DATA, NewData)) return false;
 
 	// wait for IBF to clear (data byte removed from EC's input queue)
 	if (!WaitForFlags(this->EC_CTRL, ACPI_EC_FLAG_IBF)) {
