@@ -363,17 +363,19 @@ END
 // Version
 //
 
+#include "version.h"
+
 1 VERSIONINFO
- FILEVERSION 1,0,0,63
- PRODUCTVERSION 1,0,0,63
- FILEFLAGSMASK 0x8L
+ FILEVERSION TPFC_VERSION_NUMBERS
+ PRODUCTVERSION TPFC_VERSION_NUMBERS
+ FILEFLAGSMASK 0x3fL
 #ifdef _DEBUG
- FILEFLAGS 0x9L
+ FILEFLAGS 0x1L
 #else
- FILEFLAGS 0x8L
+ FILEFLAGS TPFC_VERSION_FLAGS
 #endif
  FILEOS 0x4L
- FILETYPE 0x0L
+ FILETYPE 0x1L
  FILESUBTYPE 0x0L
 BEGIN
     BLOCK "StringFileInfo"
@@ -382,14 +384,12 @@ BEGIN
         BEGIN
             VALUE "Comments", "Usage on own risk!"
             VALUE "FileDescription", "Fan Control Software"
-            VALUE "FileVersion", "1, 0, 0, 63"
+            VALUE "FileVersion", TPFC_VERSION
             VALUE "InternalName", "TPFanControl 2"
             VALUE "LegalTrademarks", "TPFanControl"
             VALUE "OriginalFilename", "TPFanControl.exe"
-            VALUE "PrivateBuild", "Fan Control Software"
             VALUE "ProductName", "TPFanControl"
-            VALUE "ProductVersion", "1, 0, 0, 63"
-            VALUE "SpecialBuild", "easy easy setup"
+            VALUE "ProductVersion", TPFC_VERSION
         END
     END
     BLOCK "VarFileInfo"

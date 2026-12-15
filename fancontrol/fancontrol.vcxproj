@@ -189,6 +189,7 @@
     <ClInclude Include="fancontrol.h" />
     <ClInclude Include="res\resource.h" />
     <ClInclude Include="res\settings_ids.h" />
+    <ClInclude Include="res\version.h" />
     <ClInclude Include="SystemTraySDK.h" />
     <ClInclude Include="TaskbarTextIcon.h" />
     <ClInclude Include="tools.h" />

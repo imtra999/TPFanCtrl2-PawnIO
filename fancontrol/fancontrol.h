@@ -26,7 +26,8 @@
 #include "winstuff.h"
 #include "TaskbarTextIcon.h"
 
-#define FANCONTROLVERSION "2.3.3 Dual Fan"
+#include "res/version.h"
+#define FANCONTROLVERSION TPFC_VERSION " Dual Fan"
 
 #define WM__DISMISSDLG WM_USER+5
 #define WM__GETDATA WM_USER+6

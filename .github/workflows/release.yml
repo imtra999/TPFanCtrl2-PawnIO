@@ -1,0 +1,65 @@
+name: Publish release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+concurrency: release-${{ github.ref }}
+
+jobs:
+  build:
+    if: github.event.created && !github.event.deleted
+    runs-on: windows-2022
+    outputs:
+      prerelease: ${{ steps.package.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: microsoft/setup-msbuild@v2
+      - name: Validate tag, build Win32 and package
+        id: package
+        run: python .github/scripts/package.py
+      - name: Include corresponding PawnIO.Modules 0.2.12 sources
+        shell: bash
+        run: |
+          curl --fail --location --retry 3 --output dist/PawnIO.Modules-0.2.12-source.zip \
+            https://codeload.github.com/namazso/PawnIO.Modules/zip/40a95f0c812b09f78e05b2d5aa4614cbcef67b0a
+          python -m zipfile -t dist/PawnIO.Modules-0.2.12-source.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-files
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-files
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PRERELEASE: ${{ needs.build.outputs.prerelease }}
+        shell: bash
+        run: |
+          tag=$GITHUB_REF_NAME
+          archive="TPFanCtrl2-PawnIO-$tag.zip"
+          source=PawnIO.Modules-0.2.12-source.zip
+          sha256sum "$archive" "$source" > SHA256SUMS.txt
+          flags=()
+          if [[ $PRERELEASE == true ]]; then
+            flags+=(--prerelease --latest=false)
+          fi
+          gh release create "$tag" "$archive" "$source" SHA256SUMS.txt \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes \
+            --title "TPFanCtrl2-PawnIO $tag" "${flags[@]}"
