@@ -311,6 +311,26 @@
 				</FileConfiguration>
 			</File>
 			<File
+				RelativePath=".\pawnio.cpp"
+				>
+				<FileConfiguration
+					Name="Release|Win32"
+					>
+					<Tool
+						Name="VCCLCompilerTool"
+						UsePrecompiledHeader="2"
+					/>
+				</FileConfiguration>
+				<FileConfiguration
+					Name="Debug|Win32"
+					>
+					<Tool
+						Name="VCCLCompilerTool"
+						UsePrecompiledHeader="2"
+					/>
+				</FileConfiguration>
+			</File>
+			<File
 				RelativePath=".\portio.cpp"
 				>
 				<FileConfiguration
@@ -376,7 +396,7 @@
 				>
 			</File>
 			<File
-				RelativePath=".\TVicPort.h"
+				RelativePath=".\pawnio.h"
 				>
 			</File>
 			<File
@@ -439,10 +459,6 @@
 		</Filter>
 		<File
 			RelativePath=".\res\resource"
-			>
-		</File>
-		<File
-			RelativePath=".\TVicPort.lib"
 			>
 		</File>
 		<File

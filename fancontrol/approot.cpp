@@ -1,7 +1,7 @@
 #include "_prec.h"
 #include "approot.h"
 #include "fancontrol.h"
-#include "TVicPort.h"
+#include "pawnio.h"
 
 int APIENTRY WinMain(HINSTANCE instance, HINSTANCE, LPSTR aArgs, int) {
     hInstRes = instance;
@@ -249,21 +249,15 @@ void WorkerThread(void *dummy) {
 	}
 
     bool ok = false;
-	bool HardAccess = false;
-	bool NewHardAccess = true;
 
-    for (int i = 0; i < 180; i++) {
-        if (OpenTVicPort()) {
+    for (int i = 0; i < 10; i++) {
+        if (PawnIoInit()) {
             ok = true;
             break;
         }
         ::Sleep(1000);
     }
 	if (ok) {	
-		HardAccess = TestHardAccess();
-		SetHardAccess(NewHardAccess);
-		HardAccess = TestHardAccess();
-
 		FANCONTROL fc(hInstApp);
 
         g_dialogWnd = fc.GetDialogWnd();
@@ -271,12 +265,15 @@ void WorkerThread(void *dummy) {
 		fc.ProcessDialog();
 
 		::PostMessage(g_dialogWnd, WM_COMMAND, 5020, 0);
-		CloseTVicPort();
+		PawnIoShutdown();
 	}
 	else {
+		char msg[512];
+		sprintf_s(msg, sizeof(msg),
+					"Error during initialization of PawnIO driver.\r\n%s",
+					PawnIoGetLastError());
 		::MessageBox(HWND_DESKTOP, 
-					"Error during initialization of Port Driver.\r\n"
-					"(tvicport.sys missing in app folder or failed to load)",
+					msg,
 					"Fan Control", 
 					MB_ICONERROR | MB_OK | MB_SETFOREGROUND);
 	}

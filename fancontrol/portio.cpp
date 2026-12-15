@@ -17,7 +17,7 @@
 
 #include "_prec.h"
 #include "fancontrol.h"
-#include "TVicPort.h"
+#include "pawnio.h"
 
 // Registers of the embedded controller
 // V0.6.3+ V.2.2.0+
@@ -40,6 +40,31 @@ constexpr auto ACPI_EC_BURST_DISABLE = (char)0x83;
 constexpr auto ACPI_EC_COMMAND_QUERY = (char)0x84;
 
 //--------------------------------------------------------------------------
+// select the EC port layout supported by the loaded PawnIO modules
+//--------------------------------------------------------------------------
+bool
+FANCONTROL::EnsureECInterface() {
+	if (this->EC_CTRL != 0) return true;
+
+	if (PawnIoHasThinkpadEC()) {
+		this->EC_CTRL = ACPI_EC_TYPE1_CTRLPORT;
+		this->EC_DATA = ACPI_EC_TYPE1_DATAPORT;
+		this->Trace("Using ACPI_EC_TYPE1");
+		return true;
+	}
+
+	if (PawnIoHasAcpiEC()) {
+		this->EC_CTRL = ACPI_EC_TYPE2_CTRLPORT;
+		this->EC_DATA = ACPI_EC_TYPE2_DATAPORT;
+		this->Trace("Using ACPI_EC_TYPE2");
+		return true;
+	}
+
+	this->Trace("no PawnIO EC interface available");
+	return false;
+}
+
+//--------------------------------------------------------------------------
 // wait for the desired status from the embedded controller (EC) via port io 
 //--------------------------------------------------------------------------
 static bool
@@ -50,7 +75,7 @@ WaitForFlags(USHORT port, char flags, int onoff = false, int timeout = 1000) {
 
 	// wait for flags to clear and reach desired state
 	for (time = 0; time < timeout; time += sleepTicks) {
-		data = ReadPort(port);
+		data = (char)PawnIoReadPort(port);
 
 		int flagstate = (data & flags) != 0;
 		int	wantedstate = onoff != 0;
@@ -68,30 +93,36 @@ WaitForFlags(USHORT port, char flags, int onoff = false, int timeout = 1000) {
 bool
 FANCONTROL::ReadByteFromEC(int offset, char* pdata) {
 
-	if (this->EC_CTRL == 0) {
-		this->EC_CTRL = ACPI_EC_TYPE1_CTRLPORT;
-		this->EC_DATA = ACPI_EC_TYPE1_DATAPORT;
-		this->Trace("Using ACPI_EC_TYPE1");
-	}
+	if (!this->EnsureECInterface()) return false;
 
 	// wait for IBF and OBF to clear
 	if (!WaitForFlags(this->EC_CTRL, ACPI_EC_FLAG_IBF | ACPI_EC_FLAG_OBF)) {
 		this->Trace("readec: timed out #1");
 		if (this->EC_CTRL == ACPI_EC_TYPE1_CTRLPORT) {
-			this->EC_CTRL = ACPI_EC_TYPE2_CTRLPORT;
-			this->EC_DATA = ACPI_EC_TYPE2_DATAPORT;
-			this->Trace("Now using ACPI_EC_TYPE2");
+			if (PawnIoHasAcpiEC()) {
+				this->EC_CTRL = ACPI_EC_TYPE2_CTRLPORT;
+				this->EC_DATA = ACPI_EC_TYPE2_DATAPORT;
+				this->Trace("Now using ACPI_EC_TYPE2");
+			}
+			else {
+				this->Trace("readec: ACPI_EC_TYPE2 not available");
+			}
 		}
 		else {
-			this->EC_CTRL = ACPI_EC_TYPE1_CTRLPORT;
-			this->EC_DATA = ACPI_EC_TYPE1_DATAPORT;
-			this->Trace("Now using ACPI_EC_TYPE1");
+			if (PawnIoHasThinkpadEC()) {
+				this->EC_CTRL = ACPI_EC_TYPE1_CTRLPORT;
+				this->EC_DATA = ACPI_EC_TYPE1_DATAPORT;
+				this->Trace("Now using ACPI_EC_TYPE1");
+			}
+			else {
+				this->Trace("readec: ACPI_EC_TYPE1 not available");
+			}
 		}
 		return false;
 	}
 
 	// indicate read operation desired
-	WritePort(this->EC_CTRL, ACPI_EC_COMMAND_READ);
+	PawnIoWritePort(this->EC_CTRL, ACPI_EC_COMMAND_READ);
 
 	// wait for IBF to clear (command byte removed from EC's input queue)
 	if (!WaitForFlags(this->EC_CTRL, ACPI_EC_FLAG_IBF)) {
@@ -100,7 +131,7 @@ FANCONTROL::ReadByteFromEC(int offset, char* pdata) {
 	}
 
 	// indicate read operation desired location
-	WritePort(this->EC_DATA, offset);
+	PawnIoWritePort(this->EC_DATA, offset);
 
 	// wait for IBF to clear (address byte removed from EC's input queue)
 	// Note: Techically we should also waitforflags(OBF,TRUE) here,
@@ -110,7 +141,7 @@ FANCONTROL::ReadByteFromEC(int offset, char* pdata) {
 		return false;
 	}
 
-	*pdata = ReadPort(this->EC_DATA);
+	*pdata = PawnIoReadPort(this->EC_DATA);
 
 	return TRUE;
 }
@@ -121,6 +152,8 @@ FANCONTROL::ReadByteFromEC(int offset, char* pdata) {
 bool
 FANCONTROL::WriteByteToEC(int offset, char NewData) {
 
+	if (!this->EnsureECInterface()) return false;
+
 	// wait for IBF and OBF to clear
 	if (!WaitForFlags(this->EC_CTRL, ACPI_EC_FLAG_IBF | ACPI_EC_FLAG_OBF)) {
 		this->Trace("writeec: timed out #1");
@@ -128,7 +161,7 @@ FANCONTROL::WriteByteToEC(int offset, char NewData) {
 	}
 
 	// indicate write operation desired
-	WritePort(this->EC_CTRL, ACPI_EC_COMMAND_WRITE);
+	PawnIoWritePort(this->EC_CTRL, ACPI_EC_COMMAND_WRITE);
 
 	// wait for IBF to clear (command byte removed from EC's input queue)
 	if (!WaitForFlags(this->EC_CTRL, ACPI_EC_FLAG_IBF)) {
@@ -137,7 +170,7 @@ FANCONTROL::WriteByteToEC(int offset, char NewData) {
 	}
 
 	// indicate write operation desired location
-	WritePort(this->EC_DATA, offset);
+	PawnIoWritePort(this->EC_DATA, offset);
 
 	// wait for IBF to clear (address byte removed from EC's input queue)
 	if (!WaitForFlags(this->EC_CTRL, ACPI_EC_FLAG_IBF)) {
@@ -146,7 +179,7 @@ FANCONTROL::WriteByteToEC(int offset, char NewData) {
 	}
 
 	// perform the write operation
-	WritePort(this->EC_DATA, NewData);
+	PawnIoWritePort(this->EC_DATA, NewData);
 
 	// wait for IBF to clear (data byte removed from EC's input queue)
 	if (!WaitForFlags(this->EC_CTRL, ACPI_EC_FLAG_IBF)) {

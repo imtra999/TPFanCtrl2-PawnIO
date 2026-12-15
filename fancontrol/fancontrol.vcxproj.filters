@@ -33,6 +33,9 @@
     <ClCompile Include="misc.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="pawnio.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="portio.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
@@ -68,7 +71,7 @@
     <ClInclude Include="tools.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="TVicPort.h">
+    <ClInclude Include="pawnio.h">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="winstuff.h">
@@ -120,9 +123,9 @@
   </ItemGroup>
   <ItemGroup>
     <None Include="res\resource" />
-  </ItemGroup>
-  <ItemGroup>
-    <Library Include="TVicPort.lib" />
+    <None Include="res\modules\LpcThinkpadEC.bin" />
+    <None Include="res\modules\LpcACPIEC.bin" />
+    <None Include="res\modules\COPYING" />
   </ItemGroup>
   <ItemGroup>
     <Text Include="res\xp-manifest.txt" />

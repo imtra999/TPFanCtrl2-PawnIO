@@ -263,6 +263,8 @@ protected:
 	);
 
 	// portio.cpp
+	bool EnsureECInterface();
+
 	bool ReadByteFromEC(int offset, char* pdata);
 
 	bool WriteByteToEC(int offset, char data);

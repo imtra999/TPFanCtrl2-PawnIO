@@ -18,7 +18,7 @@
 #include "_prec.h"
 #include "fancontrol.h"
 #include "tools.h"
-#include "TVicPort.h"
+#include "pawnio.h"
 
 #define TP_ECOFFSET_FAN         (char)0x2F    // 1 byte (binary xyzz zzz)
 #define TP_ECOFFSET_FANSPEED    (char)0x84    // 16 bit word, lo/hi byte
@@ -714,27 +714,27 @@ FANCONTROL::ReadEcRaw(FCSTATE* pfcstate) {
 		}
 
 		for (iTime = 0; iTime < iTimeoutBuf; iTime += iTick) {    // wait for ec ready
-			data = (char)ReadPort(0x1604) & 0xff;                // or timeout iTimeoutBuf = 1000
+			data = (char)PawnIoReadPort(0x1604) & 0xff;          // or timeout iTimeoutBuf = 1000
 			if (!data)                                            // ec is ready: ctrlprt = 0
 				break;
 			if (data & 0x50)                                    // some unrequested outputis waiting
-				ReadPort(0x161f);                                // clear data output
+				PawnIoReadPort(0x161f);                          // clear data output
 			::Sleep(iTick);
 		}
 
-		WritePort(0x1610, 0x20);                            // tell them we want to read
-		data = (char)ReadPort(0x1604) & 0xff;
+		PawnIoWritePort(0x1610, 0x20);                      // tell them we want to read
+		data = (char)PawnIoReadPort(0x1604) & 0xff;
 		if (!(data & 0x20))                                    // ec is not ready
 			goto retry;
 
 		for (int i = 1; i < 15; i++) {
-			WritePort(0x1610 + i, 0x00);
+			PawnIoWritePort(0x1610 + i, 0x00);
 		}
 
-		WritePort(0x161f, 0x00);
+		PawnIoWritePort(0x161f, 0x00);
 
 		for (iTime = 0; iTime < iTimeoutBuf; iTime++) {            // wait for full buffers to clear
-			data = (char)ReadPort(0x1604) & 0xff;                // or timeout iTimeoutBuf = 1000
+			data = (char)PawnIoReadPort(0x1604) & 0xff;          // or timeout iTimeoutBuf = 1000
 			if (data == 0x50)
 				break;
 		}
@@ -743,7 +743,7 @@ FANCONTROL::ReadEcRaw(FCSTATE* pfcstate) {
 			goto retry;
 
 		for (int i = 0; i < 16; i++) {
-			dataOut[i] = (char)ReadPort(0x1610 + i) & 0xff;
+			dataOut[i] = PawnIoReadPort(0x1610 + i) & 0xff;
 		}
 
 		pfcstate->SensorAddr[0] = 0x78;

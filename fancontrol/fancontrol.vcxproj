@@ -102,6 +102,9 @@
       <TargetMachine>MachineX86</TargetMachine>
       <ImageHasSafeExceptionHandlers>false</ImageHasSafeExceptionHandlers>
     </Link>
+    <PostBuildEvent>
+      <Command>copy /Y "$(ProjectDir)TPFanControl.ini" "$(OutDir)TPFanControl.ini"</Command>
+    </PostBuildEvent>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">
     <Midl>
@@ -141,6 +144,9 @@
       <TargetMachine>MachineX86</TargetMachine>
       <ImageHasSafeExceptionHandlers>false</ImageHasSafeExceptionHandlers>
     </Link>
+    <PostBuildEvent>
+      <Command>copy /Y "$(ProjectDir)TPFanControl.ini" "$(OutDir)TPFanControl.ini"</Command>
+    </PostBuildEvent>
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClCompile Include="approot.cpp" />
@@ -158,6 +164,7 @@
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">
       </PrecompiledHeader>
     </ClCompile>
+    <ClCompile Include="pawnio.cpp" />
     <ClCompile Include="portio.cpp">
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">Use</PrecompiledHeader>
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">Use</PrecompiledHeader>
@@ -179,7 +186,7 @@
     <ClInclude Include="SystemTraySDK.h" />
     <ClInclude Include="TaskbarTextIcon.h" />
     <ClInclude Include="tools.h" />
-    <ClInclude Include="TVicPort.h" />
+    <ClInclude Include="pawnio.h" />
     <ClInclude Include="winstuff.h" />
     <ClInclude Include="_prec.h" />
   </ItemGroup>
@@ -200,10 +207,11 @@
     <ResourceCompile Include="res\fancontrol.rc" />
   </ItemGroup>
   <ItemGroup>
+    <None Include="TPFanControl.ini" />
     <None Include="res\resource" />
-  </ItemGroup>
-  <ItemGroup>
-    <Library Include="TVicPort.lib" />
+    <None Include="res\modules\LpcThinkpadEC.bin" />
+    <None Include="res\modules\LpcACPIEC.bin" />
+    <None Include="res\modules\COPYING" />
   </ItemGroup>
   <ItemGroup>
     <Text Include="res\xp-manifest.txt" />

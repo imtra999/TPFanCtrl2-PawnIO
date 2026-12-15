@@ -25,9 +25,7 @@ Also check out scorpion421's plugin [here](https://github.com/scorpion421/TPFanC
 
 ## Requirements
 
-To avoid errors, either install [tvicport](https://www.entechtaiwan.com/dev/port/index.shtm) manually or install the original version of TPFanControl found 
-[here](https://sourceforge.net/projects/tp4xfancontrol/) (source code [here](https://github.com/ThinkPad-Forum/TPFanControl)), 
-and run the dual-fan version instead of the original version.
+Install [PawnIO](https://pawnio.eu/) (signed kernel driver used for low-level embedded controller access). The required PawnIO modules (`LpcThinkpadEC` and `LpcACPIEC`) are embedded in the executable.
 
 Administration permission is required for the program to be able to control system fan speed.
 

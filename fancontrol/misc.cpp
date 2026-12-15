@@ -490,20 +490,6 @@ FANCONTROL::ReadConfig(const char* configfile)
 
 		fclose(f);
 
-		if (this->StayOnTop)
-			this->hwndDialog = ::CreateDialogParam(hinstapp,
-				MAKEINTRESOURCE(9000),
-				HWND_DESKTOP,
-				(DLGPROC)BaseDlgProc,
-				(LPARAM)this);
-
-		else
-			this->hwndDialog = ::CreateDialogParam(hinstapp,
-				MAKEINTRESOURCE(9002),
-				HWND_DESKTOP,
-				(DLGPROC)BaseDlgProc,
-				(LPARAM)this);
-
 		// end marker for smart levels array
 		if (lcnt1) {
 			this->SmartLevels[lcnt1].temp = -1;
@@ -518,7 +504,25 @@ FANCONTROL::ReadConfig(const char* configfile)
 		}
 
 		ok = true;
+	}
 
+	// create the main dialog even when TPFanControl.ini is missing,
+	// otherwise hwndDialog stays NULL and ProcessDialog() exits immediately
+	if (this->StayOnTop)
+		this->hwndDialog = ::CreateDialogParam(hinstapp,
+			MAKEINTRESOURCE(9000),
+			HWND_DESKTOP,
+			(DLGPROC)BaseDlgProc,
+			(LPARAM)this);
+
+	else
+		this->hwndDialog = ::CreateDialogParam(hinstapp,
+			MAKEINTRESOURCE(9002),
+			HWND_DESKTOP,
+			(DLGPROC)BaseDlgProc,
+			(LPARAM)this);
+
+	if (ok) {
 		this->Trace("Current Config:");
 		this->Trace(FANCONTROLVERSION);
 	}
