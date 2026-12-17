@@ -49,11 +49,15 @@ FANCONTROL::HandleData(void) {
 	imaxtemp = 0;
 	for (i = 0; i < ARRAYMAX(State.Sensors); i++) {
 		int temp = State.Sensors[i];
-		if (temp == 0 || temp >= 128 || temp < maxtemp) continue;
+		if (temp == 0 || temp >= 128 || (!ShowTraySensorMax && temp < maxtemp)) continue;
 		sprintf_s(what, sizeof(what), "|%s|", State.SensorName[i]);
 		if (strstr(list, what)) continue;
-		maxtemp = temp;
-		imaxtemp = i;
+		if (ShowTraySensorMax && temp > TraySensorMax[i])
+			TraySensorMax[i] = static_cast<unsigned char>(temp);
+		if (temp >= maxtemp) {
+			maxtemp = temp;
+			imaxtemp = i;
+		}
 	}
 
 	this->MaxTemp = maxtemp;
@@ -101,6 +105,24 @@ FANCONTROL::HandleData(void) {
 	::SetDlgItemText(this->hwndDialog, 8100, obuf2);
 
 	strcpy_s(this->Title2, sizeof(this->Title2), title2);
+
+	if (ShowTraySensorMax) {
+		PeakTooltip[0] = '\0';
+		size_t used = 0;
+		for (int sensor = 0; sensor < ARRAYMAX(TraySensorMax); ++sensor) {
+			const int peak = TraySensorMax[sensor];
+			if (!peak) continue;
+			if (!used)
+				used = sprintf_s(PeakTooltip, "%s\nMax %c:", Title2, Fahrenheit ? 'F' : 'C');
+			const int written = snprintf(PeakTooltip + used, sizeof(PeakTooltip) - used,
+				" %.3s %d", gSensorNames[sensor], Fahrenheit ? peak * 9 / 5 + 32 : peak);
+			if (written < 0 || static_cast<size_t>(written) >= sizeof(PeakTooltip) - used) {
+				PeakTooltip[used] = '\0';
+				break;
+			}
+			used += written;
+		}
+	}
 
 	// display fan speeds
 	this->lastfan1speed = this->fan1speed;

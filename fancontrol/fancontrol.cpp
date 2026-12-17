@@ -828,8 +828,7 @@ FANCONTROL::DlgProc(HWND
 
 			if (this->pTaskbarIcon)
 			{
-				this->pTaskbarIcon->SetTooltip(this->Title2);
-				strcpy_s(this->LastTooltip, sizeof(this->LastTooltip), this->Title2);
+				this->pTaskbarIcon->SetTooltip(this->TrayTooltip());
 				int icon = -1;
 
 				if (this->CurrentModeFromDialog() == 1)
@@ -1599,7 +1598,6 @@ FANCONTROL::WorkThread() {
 static const int MAX_TEXT_ICONS = 16;
 int icon, oldicon;
 BOOL dishow(TRUE);
-TCHAR myszTip[64];
 
 void FANCONTROL::ProcessTextIcons(void) {
 	oldicon = icon;
@@ -1652,7 +1650,7 @@ void FANCONTROL::ProcessTextIcons(void) {
 
 	this->iFarbeIconB = icon;
 
-	lstrcpyn(myszTip, this->Title2, sizeof(myszTip) - 1);
+	const char* tooltip = TrayTooltip();
 
 	if (pTextIconMutex->Lock(100)) {
 		//INIT ppTbTextIcon
@@ -1667,7 +1665,7 @@ void FANCONTROL::ProcessTextIcons(void) {
 
 			ppTbTextIcon[0] = new CTaskbarTextIcon(this->m_hinstapp,
 				this->hwndDialog, WM__TASKBAR, 0, "", "",  //WM_APP+5000 -> WM__TASKBAR
-				this->iFarbeIconB, this->iFontIconB, myszTip);
+				this->iFarbeIconB, this->iFontIconB, tooltip);
 
 			if (dishow && !this->NoBallons) {
 				if (Fahrenheit) {
@@ -1707,11 +1705,10 @@ void FANCONTROL::ProcessTextIcons(void) {
 					_itoa_s((this->icontemp * 9 / 5) + 32, str_value, sizeof(str_value), 10);
 				else
 					_itoa_s(this->icontemp, str_value, sizeof(str_value), 10);
-				ppTbTextIcon[i]->ChangeText(str_value, this->gSensorNames[iMaxTemp], iFarbeIconB, iFontIconB, myszTip);
+				ppTbTextIcon[i]->ChangeText(str_value, this->gSensorNames[iMaxTemp], iFarbeIconB, iFontIconB, tooltip);
 			}
 		}
 		pTextIconMutex->Unlock();
-		//this->Trace(LastTooltip); 
 	}
 }
 

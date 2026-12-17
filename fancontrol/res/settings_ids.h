@@ -20,6 +20,7 @@
 #define IDC_SET_BEEPDUR                 12008
 #define IDC_SET_FANLOWBYTE              12009
 #define IDC_SET_USETWR                  12010
+#define IDC_SET_WINDOWS_STARTUP         12011
 
 // Smart fan page
 #define IDC_SET_SM2_ENABLE              12020
@@ -66,6 +67,7 @@
 #define IDC_SET_ICONFONTSIZE            12075
 #define IDC_SET_SECWINUPTIME            12076
 #define IDC_SET_SECSTARTDELAY           12077
+#define IDC_SET_TRAY_SENSOR_MAX         12078
 
 // Hotkeys page (9 rows)
 #define IDC_SET_HK_COMBO1               12080

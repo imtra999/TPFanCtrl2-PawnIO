@@ -36,6 +36,8 @@ Windows 10 or 11 is required to run the program. Windows XP, Vista, 7, and 8 may
 
 Most options can also be edited in the GUI: right-click the tray icon and choose **Settings...**. The settings dialog covers modes and timing, Smart Fan profiles (with a level editor), sensors and offsets, interface/logging options and hotkeys. It saves changes back to `TPFanControl.ini` and applies them immediately; `Start minimized` and `Slim dialog` take effect after a restart.
 
+Enable **Settings → Interface → Sensor peaks in tooltip** to show the highest reading for each sensor used by fan control in the tray tooltip. The option is off by default. Turning it off clears the peaks and stops tracking them without affecting normal fan control. Peaks also reset when the program restarts or the sensor configuration changes.
+
 If no usable temperature readings remain (including when all active sensors are ignored), Smart and Manual modes return fan control to the BIOS. Select Smart or Manual again after checking the sensors.
 
 You can configure the behaviour of the program by editing the values inside the `TPFanControl.ini` file that comes with the program,
@@ -109,25 +111,15 @@ If you get Linker Tools Error LNK2026: module unsafe for SAFESEH image when buil
 - Go to Project properties -> Configuration Properties -> Linker -> Advanced
 - Disable option `Image has Safe Exception Handlers` (No (/SAFESEH:NO)
 
-## Running at startup (Not Recommended)
+## Running at startup
 
-You can choose to run TPFC at startup:
+Run TPFanControl as administrator, open **Settings → General**, check **Start with Windows**, and click **OK**. TPFanControl will start at your next Windows sign-in, using the administrator rights required by PawnIO. The option is off by default and applies only to the account running TPFanControl.
 
-- Right-click on fancontrol.exe and select copy
-- Press Windows-r or search for run in the start menu
-- Type `shell:startup` in the run box
-- Right click in the window that opens and select paste shortcut
-
-Note: This won't start TPFC until you reboot.
-
+If you previously made a `shell:startup` shortcut, remove it to avoid a second launch. Keep the executable in a folder that other users cannot modify. Before moving it, turn the option off, then turn it back on from the new location.
 
 ## Uninstall
 
-Delete the folder containing the program and the ini file.
-
-That's it, there's no residual files.
-
-If you added the program to run at startup, you will have to also delete the shortcut from the start up folder.
+If enabled, uncheck **Start with Windows** in settings and click **OK** before deleting the program folder and INI file. Remove any startup shortcut you created manually.
 
 ## Known Issues
 

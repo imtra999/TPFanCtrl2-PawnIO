@@ -159,6 +159,8 @@ protected:
 	int StayOnTop;
 	int ShowAll;
 	int ShowTempIcon;
+	bool ShowTraySensorMax = false;
+	unsigned char TraySensorMax[ARRAYMAX(State.Sensors)] = {};
 	char IgnoreSensors[256];
 	char MenuLabelSM1[32];
 	char MenuLabelSM2[32];
@@ -183,7 +185,8 @@ protected:
 	char Title4[128];
 	char Title5[128];
 	char LastTitle[128];
-	char LastTooltip[128];
+	char PeakTooltip[sizeof(NOTIFYICONDATA{}.szTip)] = {};
+	const char* TrayTooltip() const { return ShowTraySensorMax && PeakTooltip[0] ? PeakTooltip : Title2; }
 	char CurrentStatus[256];
 	char CurrentStatuscsv[256];
 

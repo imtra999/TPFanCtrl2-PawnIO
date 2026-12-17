@@ -18,11 +18,23 @@
 #include "fancontrol.h"
 #include "res/settings_ids.h"
 
+#include <comdef.h>
+#include <sddl.h>
+#include <taskschd.h>
+#include <memory>
 #include <string>
 #include <vector>
 #include <algorithm>
 #include <fstream>
 #include <sstream>
+
+#pragma comment(lib, "ole32.lib")
+#pragma comment(lib, "oleaut32.lib")
+#ifdef _DEBUG
+#pragma comment(lib, "comsuppwd.lib")
+#else
+#pragma comment(lib, "comsuppw.lib")
+#endif
 
 namespace {
 
@@ -68,6 +80,7 @@ struct SettingsState {
 	int noWaitMessage;
 
 	int showTempIcon;
+	int showTraySensorMax;
 	int iconColorFan;
 	int lev64Norm;
 	int iconCycle;
@@ -102,6 +115,8 @@ struct SettingsState {
 
 struct SettingsContext {
 	SettingsState state;
+	bool startupEnabled;
+	bool startupRequested;
 	int smartProfile;
 	int selectedLevel;
 	int sensorIndex;
@@ -183,6 +198,7 @@ void InitSettingsDefaults(SettingsState* s) {
 	s->noWaitMessage = 1;
 
 	s->showTempIcon = 1;
+	s->showTraySensorMax = 0;
 	s->iconColorFan = 0;
 	s->lev64Norm = 0;
 	s->iconCycle = 1;
@@ -319,6 +335,7 @@ bool LoadSettingsFromIni(const char* path, SettingsState* s) {
 		else if (KeyIs(key, "Log2csv")) s->log2Csv = atoi(tv.c_str());
 		else if (KeyIs(key, "ShowAll")) s->showAll = atoi(tv.c_str());
 		else if (KeyIs(key, "ShowTempIcon")) s->showTempIcon = atoi(tv.c_str());
+		else if (KeyIs(key, "ShowTraySensorMax")) s->showTraySensorMax = atoi(tv.c_str()) != 0;
 		else if (KeyIs(key, "MenuLabelSM1")) ParseMenuLabel(val, s->menuLabel1, sizeof(s->menuLabel1));
 		else if (KeyIs(key, "MenuLabelSM2")) ParseMenuLabel(val, s->menuLabel2, sizeof(s->menuLabel2));
 		else if (KeyIs(key, "FanBeep")) {
@@ -473,6 +490,7 @@ bool SaveSettingsToIni(const char* path, const SettingsState& s, std::string* er
 	addInt("StartMinimized", s.startMinimized);
 	addInt("IconCycle", s.iconCycle);
 	addInt("ShowTempIcon", s.showTempIcon);
+	addInt("ShowTraySensorMax", s.showTraySensorMax);
 	addInt("SecWinUptime", s.secWinUptime);
 	addInt("SecStartDelay", s.secStartDelay);
 	addInt("NoWaitMessage", s.noWaitMessage);
@@ -696,6 +714,115 @@ SettingsContext* PageContext(HWND hwndDlg) {
 }
 
 // ------------------------------------------------------------------
+// Windows logon task (PawnIO requires administrator rights)
+// ------------------------------------------------------------------
+enum class StartupOperation { Query, Enable, Disable };
+
+_COM_SMARTPTR_TYPEDEF(ITaskService, __uuidof(ITaskService));
+_COM_SMARTPTR_TYPEDEF(ITaskFolder, __uuidof(ITaskFolder));
+_COM_SMARTPTR_TYPEDEF(IRegisteredTask, __uuidof(IRegisteredTask));
+
+struct StartupComApartment {
+	HRESULT result = ::CoInitializeEx(NULL, COINIT_APARTMENTTHREADED);
+	~StartupComApartment() {
+		if (SUCCEEDED(result)) ::CoUninitialize();
+	}
+};
+
+HRESULT GetStartupUserSid(std::wstring& sid) {
+	HANDLE token;
+	if (!::OpenProcessToken(::GetCurrentProcess(), TOKEN_QUERY, &token))
+		return HRESULT_FROM_WIN32(::GetLastError());
+
+	alignas(TOKEN_USER) BYTE buffer[sizeof(TOKEN_USER) + SECURITY_MAX_SID_SIZE];
+	DWORD size;
+	BOOL ok = ::GetTokenInformation(token, TokenUser, buffer, sizeof(buffer), &size);
+	HRESULT hr = ok ? S_OK : HRESULT_FROM_WIN32(::GetLastError());
+	::CloseHandle(token);
+	if (FAILED(hr)) return hr;
+
+	LPWSTR text;
+	if (!::ConvertSidToStringSidW(reinterpret_cast<TOKEN_USER*>(buffer)->User.Sid, &text))
+		return HRESULT_FROM_WIN32(::GetLastError());
+	std::unique_ptr<wchar_t, decltype(&::LocalFree)> ownedText(text, ::LocalFree);
+	sid = ownedText.get();
+	return S_OK;
+}
+
+void AppendTaskPath(std::wstring& xml, const std::wstring& path) {
+	// '&' is the only XML markup character allowed in a Windows file name.
+	for (wchar_t ch : path) {
+		if (ch == L'&') xml += L"&amp;";
+		else xml += ch;
+	}
+}
+
+// Query returns S_OK for an enabled task, S_FALSE for a missing or disabled task.
+HRESULT UpdateStartupTask(StartupOperation operation) {
+	StartupComApartment apartment;
+	if (FAILED(apartment.result) && apartment.result != RPC_E_CHANGED_MODE)
+		return apartment.result;
+
+	try {
+		std::wstring sid;
+		HRESULT hr = GetStartupUserSid(sid);
+		if (FAILED(hr)) return hr;
+
+		const _bstr_t taskName((L"TPFanControl Logon - " + sid).c_str());
+		const VARIANT empty = {};
+		ITaskServicePtr scheduler;
+		hr = scheduler.CreateInstance(__uuidof(TaskScheduler), NULL, CLSCTX_INPROC_SERVER);
+		if (FAILED(hr)) return hr;
+		hr = scheduler->Connect(empty, empty, empty, empty);
+		if (FAILED(hr)) return hr;
+		ITaskFolderPtr root;
+		hr = scheduler->GetFolder(_bstr_t(L"\\"), &root);
+		if (FAILED(hr)) return hr;
+
+		IRegisteredTaskPtr task;
+		if (operation == StartupOperation::Query) {
+			hr = root->GetTask(taskName, &task);
+			if (hr == HRESULT_FROM_WIN32(ERROR_FILE_NOT_FOUND)) return S_FALSE;
+			if (FAILED(hr)) return hr;
+			VARIANT_BOOL enabled;
+			hr = task->get_Enabled(&enabled);
+			if (FAILED(hr)) return hr;
+			return enabled == VARIANT_TRUE ? S_OK : S_FALSE;
+		}
+		if (operation == StartupOperation::Disable) {
+			hr = root->DeleteTask(taskName, 0);
+			return hr == HRESULT_FROM_WIN32(ERROR_FILE_NOT_FOUND) ? S_OK : hr;
+		}
+
+		wchar_t exePath[MAX_PATH];
+		DWORD length = ::GetModuleFileNameW(NULL, exePath, _countof(exePath));
+		if (!length) return HRESULT_FROM_WIN32(::GetLastError());
+		if (length == _countof(exePath)) return HRESULT_FROM_WIN32(ERROR_INSUFFICIENT_BUFFER);
+		const std::wstring exe(exePath, length);
+		std::wstring xml =
+			L"<Task version=\"1.2\" xmlns=\"http://schemas.microsoft.com/windows/2004/02/mit/task\">"
+			L"<Triggers><LogonTrigger><UserId>" + sid +
+			L"</UserId></LogonTrigger></Triggers>"
+			L"<Principals><Principal id=\"User\"><UserId>" + sid +
+			L"</UserId><LogonType>InteractiveToken</LogonType>"
+			L"<RunLevel>HighestAvailable</RunLevel></Principal></Principals>"
+			L"<Settings><DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>"
+			L"<StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>"
+			L"<ExecutionTimeLimit>PT0S</ExecutionTimeLimit></Settings>"
+			L"<Actions Context=\"User\"><Exec><Command>";
+		AppendTaskPath(xml, exe);
+		xml += L"</Command><WorkingDirectory>";
+		AppendTaskPath(xml, exe.substr(0, exe.find_last_of(L'\\') + 1));
+		xml += L"</WorkingDirectory></Exec></Actions></Task>";
+		return root->RegisterTask(taskName, _bstr_t(xml.c_str()), TASK_CREATE_OR_UPDATE,
+			empty, empty, TASK_LOGON_INTERACTIVE_TOKEN, empty, &task);
+	}
+	catch (const _com_error& error) {
+		return error.Error();
+	}
+}
+
+// ------------------------------------------------------------------
 // General page
 // ------------------------------------------------------------------
 const char* const kActiveItems[] = {
@@ -717,6 +844,14 @@ void InitGeneralPage(SettingsContext* ctx, HWND h) {
 	::SetDlgItemInt(h, IDC_SET_BEEPDUR, (UINT)s->fanBeepDur, TRUE);
 	::SetDlgItemInt(h, IDC_SET_FANLOWBYTE, (UINT)s->fanSpeedLowByte, TRUE);
 	SetCheck(h, IDC_SET_USETWR, s->useTWR);
+
+	const HRESULT hr = UpdateStartupTask(StartupOperation::Query);
+	ctx->startupEnabled = hr == S_OK;
+	SetCheck(h, IDC_SET_WINDOWS_STARTUP, ctx->startupEnabled);
+	if (FAILED(hr)) {
+		::EnableWindow(::GetDlgItem(h, IDC_SET_WINDOWS_STARTUP), FALSE);
+		::SetDlgItemTextA(h, IDC_SET_WINDOWS_STARTUP, "Windows startup unavailable");
+	}
 }
 
 bool ApplyGeneralPage(SettingsContext* ctx, HWND h) {
@@ -743,6 +878,7 @@ bool ApplyGeneralPage(SettingsContext* ctx, HWND h) {
 	if (!RequireIntRange(h, IDC_SET_BEEPDUR, "Fan beep duration", 0, 5000, &s->fanBeepDur)) return false;
 	if (!RequireIntRange(h, IDC_SET_FANLOWBYTE, "Fan speed low byte", 0, 254, &s->fanSpeedLowByte)) return false;
 	s->useTWR = GetCheck(h, IDC_SET_USETWR);
+	ctx->startupRequested = GetCheck(h, IDC_SET_WINDOWS_STARTUP) != 0;
 	return true;
 }
 
@@ -1208,6 +1344,7 @@ void InitInterfacePage(SettingsContext* ctx, HWND h) {
 	SetCheck(h, IDC_SET_NOBALLONS, s->noBallons);
 	SetCheck(h, IDC_SET_NOWAITMSG, s->noWaitMessage);
 	SetCheck(h, IDC_SET_SHOWTEMPICON, s->showTempIcon);
+	SetCheck(h, IDC_SET_TRAY_SENSOR_MAX, s->showTraySensorMax);
 	SetCheck(h, IDC_SET_ICONCOLORFAN, s->iconColorFan);
 	SetCheck(h, IDC_SET_LEV64NORM, s->lev64Norm);
 	SetCheck(h, IDC_SET_LOG2FILE, s->log2File);
@@ -1239,6 +1376,7 @@ bool ApplyInterfacePage(SettingsContext* ctx, HWND h) {
 	s->noBallons = GetCheck(h, IDC_SET_NOBALLONS);
 	s->noWaitMessage = GetCheck(h, IDC_SET_NOWAITMSG);
 	s->showTempIcon = GetCheck(h, IDC_SET_SHOWTEMPICON);
+	s->showTraySensorMax = GetCheck(h, IDC_SET_TRAY_SENSOR_MAX);
 	s->iconColorFan = GetCheck(h, IDC_SET_ICONCOLORFAN);
 	s->lev64Norm = GetCheck(h, IDC_SET_LEV64NORM);
 	s->log2File = GetCheck(h, IDC_SET_LOG2FILE);
@@ -1466,6 +1604,8 @@ void FANCONTROL::ApplySettingsAfterReload(int oldShowTempIcon, int oldActiveMode
 		this->RemoveTextIcons();
 		this->ProcessTextIcons();
 	}
+	if (this->pTaskbarIcon)
+		this->pTaskbarIcon->SetTooltip(this->TrayTooltip());
 
 	::PostMessage(h, WM__GETDATA, 0, 0);
 
@@ -1558,6 +1698,18 @@ void FANCONTROL::ShowSettingsDialog() {
 		sprintf_s(msg, sizeof(msg), "Could not save TPFanControl.ini:\r\n%s", error.c_str());
 		::MessageBoxA(this->hwndDialog, msg, "TPFanControl", MB_OK | MB_ICONERROR);
 		return;
+	}
+
+	if (ctx.startupRequested != ctx.startupEnabled) {
+		HRESULT hr = UpdateStartupTask(ctx.startupRequested ? StartupOperation::Enable : StartupOperation::Disable);
+		if (FAILED(hr)) {
+			char msg[256];
+			sprintf_s(msg, sizeof(msg),
+				"Could not %s Windows startup (error 0x%08lX).\r\n"
+				"Run TPFanControl as administrator and check that Task Scheduler is running.",
+				ctx.startupRequested ? "enable" : "disable", static_cast<unsigned long>(hr));
+			ShowSettingsError(hwndDialog, msg);
+		}
 	}
 
 	if (!this->ReadConfig("TPFanControl.ini", true)) {

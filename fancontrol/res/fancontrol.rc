@@ -165,6 +165,7 @@ BEGIN
     LTEXT           "Fan speed low byte:", -1, 200, 77, 60, 8
     EDITTEXT        IDC_SET_FANLOWBYTE, 274, 74, 32, 13, ES_AUTOHSCROLL | ES_NUMBER
     CONTROL         "Use TWR sensor read (experimental)", IDC_SET_USETWR, "Button", BS_AUTOCHECKBOX | WS_TABSTOP, 14, 92, 160, 10
+    CONTROL         "Start with Windows", IDC_SET_WINDOWS_STARTUP, "Button", BS_AUTOCHECKBOX | WS_TABSTOP, 175, 92, 142, 10
     LTEXT           "Startup mode: 0 = monitor only, 1 = BIOS, 2 = Smart, 3 = Manual. Fan values: 0-7 normal levels, 64 maximum, 128 return control to BIOS. TWR requires the 0x1600 EC window.", -1, 10, 112, 310, 32
 END
 
@@ -232,28 +233,29 @@ BEGIN
     CONTROL         "Slim dialog (compact window)", IDC_SET_SLIM, "Button", BS_AUTOCHECKBOX | WS_TABSTOP, 14, 47, 150, 10
     CONTROL         "Disable balloon tips", IDC_SET_NOBALLONS, "Button", BS_AUTOCHECKBOX | WS_TABSTOP, 14, 61, 130, 10
     CONTROL         "No start-delay message", IDC_SET_NOWAITMSG, "Button", BS_AUTOCHECKBOX | WS_TABSTOP, 14, 75, 130, 10
-    GROUPBOX        "Tray icon", -1, 203, 7, 120, 82
+    GROUPBOX        "Tray icon", -1, 203, 7, 120, 96
     CONTROL         "Temperature text icon", IDC_SET_SHOWTEMPICON, "Button", BS_AUTOCHECKBOX | WS_TABSTOP, 210, 19, 108, 10
     CONTROL         "Color icon by fan", IDC_SET_ICONCOLORFAN, "Button", BS_AUTOCHECKBOX | WS_TABSTOP, 210, 33, 108, 10
     CONTROL         "Level 64 hysteresis", IDC_SET_LEV64NORM, "Button", BS_AUTOCHECKBOX | WS_TABSTOP, 210, 47, 108, 10
-    LTEXT           "Icon colors (Y / O / R):", -1, 210, 62, 82, 8
-    EDITTEXT        IDC_SET_ICONLEVEL1, 210, 73, 24, 13, ES_AUTOHSCROLL | ES_NUMBER
-    EDITTEXT        IDC_SET_ICONLEVEL2, 238, 73, 24, 13, ES_AUTOHSCROLL | ES_NUMBER
-    EDITTEXT        IDC_SET_ICONLEVEL3, 266, 73, 24, 13, ES_AUTOHSCROLL | ES_NUMBER
-    GROUPBOX        "Timing and logging", -1, 7, 96, 316, 112
-    LTEXT           "Icon cycle (s):", -1, 14, 111, 55, 8
-    EDITTEXT        IDC_SET_ICONCYCLE, 75, 108, 32, 13, ES_AUTOHSCROLL | ES_NUMBER
-    LTEXT           "Icon refresh (s, 0=off):", -1, 120, 111, 82, 8
-    EDITTEXT        IDC_SET_REICCYCLE, 205, 108, 32, 13, ES_AUTOHSCROLL | ES_NUMBER
-    LTEXT           "Icon font size:", -1, 247, 111, 42, 8
-    EDITTEXT        IDC_SET_ICONFONTSIZE, 293, 108, 24, 13, ES_AUTOHSCROLL | ES_NUMBER
-    LTEXT           "Start delay: uptime window (s):", -1, 14, 131, 85, 8
-    EDITTEXT        IDC_SET_SECWINUPTIME, 105, 128, 32, 13, ES_AUTOHSCROLL | ES_NUMBER
-    LTEXT           "delay (s):", -1, 145, 131, 40, 8
-    EDITTEXT        IDC_SET_SECSTARTDELAY, 190, 128, 32, 13, ES_AUTOHSCROLL | ES_NUMBER
-    CONTROL         "Write TPFanControl.log", IDC_SET_LOG2FILE, "Button", BS_AUTOCHECKBOX | WS_TABSTOP, 14, 152, 130, 10
-    CONTROL         "Write CSV log (TPFanControl_csv.txt)", IDC_SET_LOG2CSV, "Button", BS_AUTOCHECKBOX | WS_TABSTOP, 165, 152, 150, 10
-    LTEXT           "Log files are written next to the program. Start delay is used after reboot while Windows uptime is below the uptime window.", -1, 14, 172, 300, 24
+    CONTROL         "Sensor peaks in tooltip", IDC_SET_TRAY_SENSOR_MAX, "Button", BS_AUTOCHECKBOX | WS_TABSTOP, 210, 61, 108, 10
+    LTEXT           "Icon colors (Y / O / R):", -1, 210, 76, 82, 8
+    EDITTEXT        IDC_SET_ICONLEVEL1, 210, 87, 24, 13, ES_AUTOHSCROLL | ES_NUMBER
+    EDITTEXT        IDC_SET_ICONLEVEL2, 238, 87, 24, 13, ES_AUTOHSCROLL | ES_NUMBER
+    EDITTEXT        IDC_SET_ICONLEVEL3, 266, 87, 24, 13, ES_AUTOHSCROLL | ES_NUMBER
+    GROUPBOX        "Timing and logging", -1, 7, 110, 316, 112
+    LTEXT           "Icon cycle (s):", -1, 14, 125, 55, 8
+    EDITTEXT        IDC_SET_ICONCYCLE, 75, 122, 32, 13, ES_AUTOHSCROLL | ES_NUMBER
+    LTEXT           "Icon refresh (s, 0=off):", -1, 120, 125, 82, 8
+    EDITTEXT        IDC_SET_REICCYCLE, 205, 122, 32, 13, ES_AUTOHSCROLL | ES_NUMBER
+    LTEXT           "Icon font size:", -1, 247, 125, 42, 8
+    EDITTEXT        IDC_SET_ICONFONTSIZE, 293, 122, 24, 13, ES_AUTOHSCROLL | ES_NUMBER
+    LTEXT           "Start delay: uptime window (s):", -1, 14, 145, 85, 8
+    EDITTEXT        IDC_SET_SECWINUPTIME, 105, 142, 32, 13, ES_AUTOHSCROLL | ES_NUMBER
+    LTEXT           "delay (s):", -1, 145, 145, 40, 8
+    EDITTEXT        IDC_SET_SECSTARTDELAY, 190, 142, 32, 13, ES_AUTOHSCROLL | ES_NUMBER
+    CONTROL         "Write TPFanControl.log", IDC_SET_LOG2FILE, "Button", BS_AUTOCHECKBOX | WS_TABSTOP, 14, 166, 130, 10
+    CONTROL         "Write CSV log (TPFanControl_csv.txt)", IDC_SET_LOG2CSV, "Button", BS_AUTOCHECKBOX | WS_TABSTOP, 165, 166, 150, 10
+    LTEXT           "Log files are written next to the program. Start delay is used after reboot while Windows uptime is below the uptime window.", -1, 14, 186, 300, 24
 END
 
 IDD_SET_HOTKEYS DIALOGEX 0, 0, 330, 225

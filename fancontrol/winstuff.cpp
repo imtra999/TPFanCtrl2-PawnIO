@@ -74,50 +74,6 @@ MUTEXSEM::Unlock() {
 //                                                                          // 
 //////////////////////////////////////////////////////////////////////////////
 
-struct NOTIFYICONDATAV5 {
-	NOTIFYICONDATA nof;
-	TCHAR szTipExtra[64];    //Version 5.0
-	DWORD dwState;            //Version 5.0
-	DWORD dwStateMask;        //Version 5.0
-	TCHAR szInfo[256];        //Version 5.0
-	union {
-		UINT uTimeout;        //Version 5.0
-		UINT uVersion;        //Version 5.0
-	} DUMMYUNIONNAME;
-	TCHAR szInfoTitle[64];    //Version 5.0
-	DWORD dwInfoFlags;        //Version 5.0
-};
-
-struct NOTIFYICONDATAV6 {
-	DWORD cbSize;
-	HWND hWnd;
-	UINT uID;
-	UINT uFlags;
-	UINT uCallbackMessage;
-	HICON hIcon;
-	TCHAR szTip[64];
-	DWORD dwState;
-	DWORD dwStateMask;
-	TCHAR szInfo[256];
-	union {
-		UINT uTimeout;
-		UINT uVersion;
-	};
-	TCHAR szInfoTitle[64];
-	DWORD dwInfoFlags;
-	GUID guidItem;
-	HICON hBalloonIcon;
-};
-
-struct OSVERSIONINFOV4 {
-	DWORD dwOSVersionInfoSize;
-	DWORD dwMajorVersion;
-	DWORD dwMinorVersion;
-	DWORD dwBuildNumber;
-	DWORD dwPlatformId;
-	TCHAR szCSDVersion[128];
-};
-
 //-------------------------------------------------------------------------
 //  Represent a window in the taskbar
 //-------------------------------------------------------------------------
@@ -139,8 +95,7 @@ TASKBARICON::~TASKBARICON() {
 
 BOOL
 TASKBARICON::Construct() {
-	NOTIFYICONDATAV5 nofv5 = NULLSTRUCT;
-	NOTIFYICONDATA& nof = nofv5.nof;
+	NOTIFYICONDATA nof = NULLSTRUCT;
 
 	this->osVersion = 0;
 
@@ -157,20 +112,13 @@ TASKBARICON::Construct() {
 	}
 
 	if (strlen(this->Tooltip)) {
-		lstrcpyn(nof.szTip, this->Tooltip, sizeof(nof.szTip) - 1);
+		lstrcpyn(nof.szTip, this->Tooltip, _countof(nof.szTip));
 		nof.uFlags |= NIF_TIP;
 	}
 
-	//
-	// try a version 5 init (Shell_NotifyIcon has different behaviour from up win2000=version 5)
-	//
-	nof.cbSize = sizeof(nofv5);
 	this->UpAndRunning = ::Shell_NotifyIcon(NIM_ADD, &nof);
-
 	if (this->UpAndRunning)
 		this->osVersion = 5;
-	else
-		this->UpAndRunning = ::Shell_NotifyIcon(NIM_ADD, &nof);
 
 	if (nof.hIcon) {
 		::DestroyIcon(nof.hIcon);
@@ -271,7 +219,7 @@ TASKBARICON::SetTooltip(const char* tooltip) {
 		nof.hWnd = this->Owner;
 		nof.uID = this->Id;
 		nof.uFlags = NIF_TIP;
-		lstrcpyn(nof.szTip, this->Tooltip, sizeof(nof.szTip) - 1);
+		lstrcpyn(nof.szTip, this->Tooltip, _countof(nof.szTip));
 
 
 		ok = ::Shell_NotifyIcon(NIM_MODIFY, &nof);

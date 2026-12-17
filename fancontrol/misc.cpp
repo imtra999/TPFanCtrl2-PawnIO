@@ -33,6 +33,19 @@ FANCONTROL::ReadConfig(const char* configfile, bool reload)
 	FILE* f;
 	errno_t errf = fopen_s(&f, configfile, "r");
 	if (reload && errf) return false;
+
+	const bool hadTraySensorMax = ShowTraySensorMax;
+	const int oldFahrenheit = Fahrenheit;
+	const int oldNoExtSensor = NoExtSensor, oldUseTWR = UseTWR, oldShowBiasedTemps = ShowBiasedTemps;
+	char oldIgnoreSensors[sizeof(IgnoreSensors)], oldSensorNames[sizeof(gSensorNames)];
+	SENSOROFFSET oldSensorOffset[ARRAYMAX(SensorOffset)];
+	if (hadTraySensorMax) {
+		strcpy_s(oldIgnoreSensors, IgnoreSensors);
+		memcpy(oldSensorNames, gSensorNames, sizeof(gSensorNames));
+		if (oldShowBiasedTemps)
+			memcpy(oldSensorOffset, SensorOffset, sizeof(SensorOffset));
+	}
+	ShowTraySensorMax = false;
 	HK_BIOS_Method = HK_Manual_Method = HK_Smart_Method = 0;
 	HK_SM1_Method = HK_SM2_Method = HK_TG_BS_Method = 0;
 	HK_TG_BM_Method = HK_TG_MS_Method = HK_TG_12_Method = 0;
@@ -313,6 +326,11 @@ FANCONTROL::ReadConfig(const char* configfile, bool reload)
 				continue;
 			}
 
+			if (_strnicmp(buf, "ShowTraySensorMax=", sizeof("ShowTraySensorMax=") - 1) == 0) {
+				ShowTraySensorMax = atoi(buf + sizeof("ShowTraySensorMax=") - 1) != 0;
+				continue;
+			}
+
 			if (_strnicmp(buf, "SensorName1=", 12) == 0) {
 				strncpy_s(this->gSensorNames[0], sizeof(this->gSensorNames[0]), buf + 12, 3);
 				continue;
@@ -505,6 +523,16 @@ FANCONTROL::ReadConfig(const char* configfile, bool reload)
 		ok = true;
 	}
 
+	// A peak describes readings from one sensor configuration only.
+	if (hadTraySensorMax &&
+		(!ShowTraySensorMax || oldNoExtSensor != NoExtSensor || oldUseTWR != UseTWR ||
+		 oldShowBiasedTemps != ShowBiasedTemps || strcmp(oldIgnoreSensors, IgnoreSensors) != 0 ||
+		 memcmp(oldSensorNames, gSensorNames, sizeof(gSensorNames)) != 0 ||
+		 (ShowBiasedTemps && memcmp(oldSensorOffset, SensorOffset, sizeof(SensorOffset)) != 0))) {
+		setzero(TraySensorMax, sizeof(TraySensorMax));
+		PeakTooltip[0] = '\0';
+	}
+
 	this->ApplySmartProfile((reload && prevProfile == 1 && this->SmartLevels2[0].temp2 != 0) ? 1 : 0);
 
 	// create the main dialog even when TPFanControl.ini is missing,
@@ -543,6 +571,8 @@ FANCONTROL::ReadConfig(const char* configfile, bool reload)
 
 	//Offset Fahrenheit to Celsius
 	Fahrenheit = SmartLevels1[0].temp1 >= 80;
+	if (ShowTraySensorMax && oldFahrenheit != Fahrenheit)
+		PeakTooltip[0] = '\0';
 
 	// Set ProcessPriority
 	bool _SPC;
