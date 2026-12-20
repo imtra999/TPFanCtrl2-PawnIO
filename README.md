@@ -76,20 +76,6 @@ the fan you'll need to enter 0-128 in hex (for example, 128 in hex is 0x80, whic
 
 You can find additional information here on the ThinkPad Wiki: [https://thinkwiki.de/TPFanControl](https://thinkwiki.de/TPFanControl).
 
-
-## Publishing a GitHub release
-
-Push a new tag on a commit from `main`. Use `vX.Y.Z-beta.N` for a pre-release (N starts at 1) or `vX.Y.Z` for a stable release. Each numeric component must fit in 16 bits. Ordinary branch pushes do not publish anything.
-
-```sh
-# Example: publish a beta from main
-git fetch origin
-git tag v2.4.0-beta.3 origin/main
-git push origin refs/tags/v2.4.0-beta.3
-```
-
-For a stable release, use a new stable tag in both commands above. Check **Actions → Publish release** for build errors. The workflow uses the built-in GitHub token and publishes the Win32 ZIP, `SHA256SUMS.txt`, generated release notes and the corresponding [PawnIO.Modules sources](https://github.com/namazso/PawnIO.Modules/tree/0.2.12). Install the PawnIO driver separately.
-
 ## Building Instructions
 
 Building this program requires Microsoft Visual Studio 2022 Community
